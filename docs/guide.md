@@ -66,4 +66,6 @@ Better Auth runs in Convex. SvelteKit proxies `/api/auth` on the same origin for
 
 Set `RESEND_API_KEY` and `EMAIL_FROM` in your Convex deployment settings. Use a Resend sending key and a sender on a verified domain, such as `Oddbird <hello@example.com>`. Keep `SITE_URL` set to the app origin. Reopen the sign-in sheet to see the email options. Password sign-in works without these settings.
 
-Password recovery sends a one-use link valid for 30 minutes. Setting a password confirms the address and revokes existing sessions. Email sign-in sends a 10-minute magic link for an existing verified account. If your account email is unverified, you’ll get a link to set a password and confirm ownership first. Both requests give the same response for known and unknown addresses. Delivery runs in a Convex action and the app never stores an email link in its job queue.
+Email sign-in sends a one-use magic link valid for 10 minutes. Verified accounts sign in directly. If an existing account’s email is unverified, Oddbird asks for confirmation first. Choosing **Verify and sign in** verifies the address, removes the previous password and signs out existing sessions. Your account and puzzles stay intact. Choose **Use my password instead** to keep your password.
+
+Password recovery sends a separate one-use link valid for 30 minutes. Setting a password confirms the address and revokes existing sessions. Both requests give the same response for known and unknown addresses. Delivery runs in a Convex action and the app never stores an email link in its job queue.

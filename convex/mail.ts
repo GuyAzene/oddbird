@@ -9,7 +9,7 @@ export function mailConfigured() {
 export async function sendAccountEmail(
   email: string,
   link: string,
-  kind: "signup" | "login" | "reset",
+  kind: "signup" | "login" | "verify" | "reset",
 ) {
   if (!mailConfigured() || new URL(link).origin !== new URL(env.SITE_URL).origin)
     throw new Error("Account email is unavailable.");
@@ -23,6 +23,12 @@ export async function sendAccountEmail(
       subject: "Sign in to Oddbird",
       detail: "Use this link within 10 minutes to sign in.",
       action: "Sign in",
+    },
+    verify: {
+      subject: "Sign in to Oddbird",
+      detail:
+        "Your email hasn’t been verified yet. Confirming sign-in will remove your old password and sign you out on other devices. Your puzzles stay saved. Open this link within 10 minutes to review your options.",
+      action: "Continue to Oddbird",
     },
     reset: {
       subject: "Set your Oddbird password",

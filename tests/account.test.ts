@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { api } from "../convex/_generated/api";
 import schema from "../convex/schema";
 import { mini } from "./fixtures/minis";
-import { authNotice, authReturn } from "../src/lib/authReturn";
+import { authNotice, authReturn, verifySignInPath } from "../src/lib/authReturn";
 
 const modules = import.meta.glob("../convex/**/*.ts");
 const site = "https://oddbird.example";
@@ -30,12 +30,14 @@ function setup() {
   register(t);
   const inbox: URL[] = [];
   const subjects: string[] = [];
+  const messages: { text: string; html: string }[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     expect(url).toBe("https://api.resend.com/emails");
     if (typeof init.body !== "string") throw new Error("Expected a JSON email");
     const message = JSON.parse(init.body);
     expect(message.to).toEqual([email]);
     subjects.push(message.subject);
+    messages.push(message);
     inbox.push(new URL(message.text.split("\n\n")[2]));
     return Response.json({ id: "one" });
   });
@@ -63,7 +65,7 @@ function setup() {
     return response.json();
   }
   const visit = (link: URL) => t.fetch(link.pathname + link.search);
-  return { t, inbox, subjects, post, signup, home, deliver, visit };
+  return { t, inbox, subjects, messages, post, signup, home, deliver, visit };
 }
 afterEach(() => {
   vi.useRealTimers();
@@ -140,14 +142,60 @@ it("keeps password sign-in available while account mail is unconfigured", async 
   expect(inbox).toHaveLength(0);
 });
 
-it("requests proof of mailbox ownership before enabling passwordless login", async () => {
-  const { post, signup, inbox, deliver } = setup();
-  await signup();
+it("confirms the first magic sign-in without a password reset and keeps the existing library", async () => {
+  const { t, post, signup, home, inbox, subjects, messages, deliver, visit } = setup();
+  const cookie = await signup();
+  const { user, session } = (await (
+    await t.fetch("/api/auth/get-session", { headers: { cookie } })
+  ).json()) as { user: { id: string }; session: { id: string } };
+  const account = t.withIdentity({ subject: user.id, sessionId: session.id });
   vi.useFakeTimers();
-  await deliver("sign-in/magic-link", { callbackURL: "/?scan=1" });
-  expect(inbox.map((url) => url.pathname)).toEqual(["/reset-password"]);
-  expect(new URLSearchParams(inbox[0].hash.slice(1)).get("returnTo")).toBe("/?scan=1");
-  expect((await post("sign-in/email", { email, password })).ok).toBe(true);
+  const code = await account.mutation(api.rooms.create, { puzzle: mini });
+  const callbackURL = "/?scan=1";
+  await deliver("sign-in/magic-link", { callbackURL, metadata: { firstVerification: false } });
+  expect(subjects).toEqual(["Sign in to Oddbird"]);
+  expect(messages[0].text).toContain("remove your old password");
+  expect(messages[0].html).toContain("remove your old password");
+  const link = inbox[0];
+  expect(link.origin + link.pathname + link.search).toBe(site + "/?login=verify");
+  const fragment = new URLSearchParams(link.hash.slice(1));
+  expect(fragment.get("returnTo")).toBe(callbackURL);
+  const token = fragment.get("token");
+  if (!token) throw new Error("Missing magic link token");
+
+  // Until confirmation, both the original session and password still work.
+  expect((await home(cookie))?.user.id).toBe(user.id);
+  const other = sessionCookie(await post("sign-in/email", { email, password }));
+  const verify = new URL(verifySignInPath(token, fragment.get("returnTo")), site);
+  const signedIn = await visit(verify);
+  expect(signedIn.headers.get("location")).toBe(site + callbackURL);
+  const current = sessionCookie(signedIn);
+  expect(await home(current)).toMatchObject({
+    user: { id: user.id, name: "Friend" },
+    items: [{ code }],
+  });
+  expect(await home(cookie)).toBeNull();
+  expect(await home(other)).toBeNull();
+  expect((await post("sign-in/email", { email, password })).ok).toBe(false);
+  const replay = new URL((await visit(verify)).headers.get("location")!);
+  expect(replay.searchParams.get("login")).toBe("expired");
+  expect(replay.searchParams.get("returnTo")).toBe(callbackURL);
+
+  await deliver("sign-in/magic-link", { callbackURL: "/room/ABCD23" });
+  expect(inbox[1].pathname).toBe("/api/auth/magic-link/verify");
+  expect(messages[1].text).not.toContain("remove your old password");
+  const next = await visit(inbox[1]);
+  expect(next.headers.get("location")).toBe(site + "/room/ABCD23");
+  expect((await home(current))?.user.id).toBe(user.id);
+  vi.clearAllTimers();
+}, 15000);
+
+it("pins confirmation to the local verification endpoint and sanitizes the return path", () => {
+  const path = verifySignInPath("example&callbackURL=//elsewhere", "https://untrusted.example");
+  const url = new URL(path, site);
+  expect(url.origin + url.pathname).toBe(site + "/api/auth/magic-link/verify");
+  expect(url.searchParams.getAll("callbackURL")).toEqual(["/"]);
+  expect(url.searchParams.get("errorCallbackURL")).toBe("/?login=expired");
 });
 
 it("proves email ownership on first use, then signs in by one-time link", async () => {
@@ -173,6 +221,7 @@ it("proves email ownership on first use, then signs in by one-time link", async 
   expect((await post("reset-password", { token, newPassword })).ok).toBe(true);
   expect((await post("reset-password", { token, newPassword })).ok).toBe(false);
   expect(await home(cookie)).toBeNull();
+  const verified = sessionCookie(await post("sign-in/email", { email, password: newPassword }));
   await request("sign-in/magic-link");
   const link = inbox[1];
   expect(link.pathname).toBe("/api/auth/magic-link/verify");
@@ -182,6 +231,7 @@ it("proves email ownership on first use, then signs in by one-time link", async 
   expect(first.headers.get("location")).toBe(site + "/");
   const again = await visit();
   expect(again.headers.get("location")).toContain("login=expired");
+  expect((await home(verified))?.user.email).toBe(email);
   expect((await post("sign-in/email", { email, password: newPassword })).ok).toBe(true);
 }, 15000);
 

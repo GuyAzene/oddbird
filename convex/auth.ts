@@ -122,8 +122,18 @@ export function createAuth(ctx: GenericCtx<DataModel>, delivering = false) {
       magicLink({
         storeToken: "hashed",
         expiresIn: 600,
-        sendMagicLink: ({ email, url, metadata }) =>
-          sendAccountEmail(email, url, metadata?.signup ? "signup" : "login"),
+        sendMagicLink: ({ email, url, token, metadata }) => {
+          if (metadata?.firstVerification) {
+            // Redeeming this link retires the unverified password. Require a
+            // deliberate click, so even a mail preview can't trigger that.
+            const confirm = new URL("/", env.SITE_URL);
+            confirm.searchParams.set("login", "verify");
+            const returnTo = authReturn(new URL(url).searchParams.get("callbackURL"));
+            confirm.hash = new URLSearchParams({ token, returnTo }).toString();
+            return sendAccountEmail(email, confirm.href, "verify");
+          }
+          return sendAccountEmail(email, url, metadata?.signup ? "signup" : "login");
+        },
       }),
       convex({ authConfig, jwt: { expirationSeconds: 90, definePayload: () => ({}) } }),
     ],

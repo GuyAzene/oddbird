@@ -194,11 +194,6 @@
           {mode === "forgot" ? "Reset links last 30 minutes." : "Magic links last 10 minutes."}
           {#if scanning}After sign-in, you can choose your photo.{/if}
         </p>
-        {#if mode !== "forgot"}
-          <p class="hint">
-            If your email needs verification, you’ll get a link to set a password first.
-          </p>
-        {/if}
         <button class="btn" onclick={close}>Done</button>
         <button class="text" onclick={() => switchTo(step)}>Didn’t get a link? Try again</button>
         {#if mode === "login"}

@@ -16,7 +16,7 @@
   } from "@lucide/svelte";
   import { api } from "../../convex/_generated/api";
   import { auth, accountClient } from "../lib/auth";
-  import { authReturn } from "../lib/authReturn";
+  import { authReturn, verifySignInPath } from "../lib/authReturn";
   import { ScanAccessError, scanLimit, type ScanUsage } from "../lib/scanQuota";
   import Account from "../lib/Account.svelte";
   import DisplayName from "../lib/DisplayName.svelte";
@@ -48,6 +48,7 @@
     | "help"
     | "profile"
     | "auth"
+    | "verify"
     | "password"
     | "delete"
     | "reading"
@@ -85,6 +86,7 @@
     status = $state("");
   const items = $derived(data.home?.items ?? []);
   let loginStatus = $state("");
+  let verificationToken = "";
   let historyError = $state("");
   let forgetting = $state("");
   let recent = $state.raw<Recent[]>([]);
@@ -119,7 +121,14 @@
   onMount(() => {
     const params = new URL(location.href).searchParams;
     const status = params.get("login");
-    if (status === "expired" || status === "reset") {
+    if (status === "verify") {
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      destination = authReturn(fragment.get("returnTo"));
+      verificationToken = fragment.get("token") ?? "";
+      if (!verificationToken) loginStatus = "expired";
+      modal = verificationToken ? "verify" : "auth";
+      void goto("/", { replace: true, reset: false });
+    } else if (status === "expired" || status === "reset") {
       destination = authReturn(params.get("returnTo"));
       loginStatus = status;
       modal = "auth";
@@ -139,6 +148,15 @@
       window.removeEventListener("storage", changed);
     };
   });
+  function finishVerification(choice: "confirm" | "password" | "cancel") {
+    const token = verificationToken;
+    verificationToken = "";
+    if (choice === "confirm" && token) {
+      location.replace(verifySignInPath(token, destination));
+    } else {
+      modal = choice === "password" ? "auth" : null;
+    }
+  }
   async function importShortcuts(id: string, previous: Recent[]) {
     try {
       const client = await accountClient(id);
@@ -484,6 +502,21 @@
     {signedIn}
     returnTo={modal === "join" ? joinDestination() : "/"}
   />
+{:else if modal === "verify"}
+  <Dialog title="Verify your email" close={() => finishVerification("cancel")}>
+    <div class="stack">
+      <p>
+        This account was created with a password before the email address was verified. For your
+        security, signing in with this link will <strong>remove the old password</strong>
+        and sign you out on other devices.
+      </p>
+      <p>Your puzzles stay saved. You can set a new password later in your account.</p>
+      <button class="btn" onclick={() => finishVerification("confirm")}>Verify and sign in</button>
+      <button class="text" onclick={() => finishVerification("password")}
+        >Use my password instead</button
+      >
+    </div>
+  </Dialog>
 {:else if modal === "auth" || modal === "password" || modal === "delete"}
   <Account
     close={() => show(null)}

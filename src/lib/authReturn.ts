@@ -18,3 +18,15 @@ export function authNotice(status: "expired" | "reset", destination: unknown) {
   if (path !== "/") params.set("returnTo", path);
   return "/?" + params.toString();
 }
+
+// Only called after the mailbox owner confirms. Rebuild the Better Auth
+// endpoint instead of accepting a URL from the email fragment.
+export function verifySignInPath(token: string, destination: unknown) {
+  const callbackURL = authReturn(destination);
+  const params = new URLSearchParams({
+    token,
+    callbackURL,
+    errorCallbackURL: authNotice("expired", callbackURL),
+  });
+  return "/api/auth/magic-link/verify?" + params;
+}

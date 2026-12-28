@@ -27,14 +27,13 @@ export const deliver = internalAction({
     // Only an explicit signup carries a name. Existing accounts always retain
     // their own name, even if someone chose signup instead of sign-in.
     if (!found && !(signIn && name)) return null;
-    // Better Auth removes password credentials when a magic link claims an
-    // unverified account. Prove mailbox ownership with a password reset first.
-    if (signIn && (!found || found.user.emailVerified)) {
+    if (signIn) {
       await auth.api.signInMagicLink({
         headers: new Headers({ origin: env.SITE_URL }),
         body: {
           email,
-          ...(!found ? { name, metadata: { signup: true } } : {}),
+          ...(!found ? { name } : {}),
+          metadata: { signup: !found, firstVerification: !!found && !found.user.emailVerified },
           callbackURL: returnTo,
           errorCallbackURL: authNotice("expired", returnTo),
         },
