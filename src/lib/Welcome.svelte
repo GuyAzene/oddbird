@@ -1,14 +1,7 @@
 <div class="welcome">
-  <h1>
-    One copy is <span
-      >enough.<svg viewBox="0 0 150 12" aria-hidden="true" preserveAspectRatio="none">
-        <path fill="var(--gold)" d="M1 6Q56 -4 147 4L149 9Q82 5 31 11L35 8L3 12Z" />
-      </svg></span
-    >
-  </h1>
   <p>
-    Snap a photo of a crossword or arrowword. Share a private link and watch your friends’ letters
-    appear as they type.
+    Scan a <strong>crossword or arrowword</strong> and invite friends to fill in the same grid in real
+    time.
   </p>
   <!-- Two friends finishing BIRD and WING at the same crossing. -->
   <svg class="sketch" viewBox="0 0 296 160" aria-hidden="true">
@@ -67,50 +60,30 @@
   .welcome {
     max-width: 480px;
     margin-inline: auto;
-    padding-top: clamp(12px, 2svh, 30px);
+    padding-top: clamp(16px, 3svh, 30px);
     display: grid;
-    grid-template-columns: 1fr 42%;
+    grid-template-columns: 1fr 38%;
     align-items: center;
-    gap: 10px 4px;
-  }
-  h1 {
-    font-size: clamp(29px, min(8.8vw, 4.3svh), 42px);
-    line-height: 1.02;
-    text-wrap: balance;
-  }
-  span {
-    position: relative;
-  }
-  span svg {
-    position: absolute;
-    width: 104%;
-    height: 0.22em;
-    left: -2%;
-    bottom: -0.04em;
-    z-index: -1;
+    gap: 2%;
   }
   p {
-    grid-column: 1 / -1;
     font-size: clamp(15px, min(4.2vw, 2svh), 18px);
     font-weight: 500;
     line-height: 1.36;
-    text-wrap: balance;
+    text-wrap: pretty;
+  }
+  strong {
+    color: var(--ink);
+    font-weight: 800;
   }
   .sketch {
     width: 100%;
-    grid-column: 2;
-    grid-row: 1;
   }
   text {
     font: 800 18px var(--display);
     text-anchor: middle;
     stroke: none;
     fill: var(--ink);
-  }
-  @media (max-width: 699px) {
-    .sketch {
-      max-height: 10.5svh;
-    }
   }
   @media (prefers-reduced-motion: no-preference) {
     .write {
@@ -132,22 +105,13 @@
   @media (min-width: 700px) {
     .welcome {
       max-width: 924px;
-      grid-template-columns: 1fr 30%;
-      gap: 16px 4%;
+      grid-template-columns: 1fr 27%;
+      gap: 5%;
       padding-top: clamp(20px, 5svh, 58px);
-      align-content: center;
-    }
-    .sketch {
-      grid-row: 1 / 3;
-    }
-    h1 {
-      font-size: clamp(36px, 4.1vw, 56px);
-      align-self: end;
     }
     p {
-      grid-column: 1;
-      align-self: start;
-      font-size: clamp(17px, 1.65vw, 21px);
+      font-size: clamp(18px, 1.8vw, 23px);
+      text-wrap: balance;
     }
   }
 </style>
