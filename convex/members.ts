@@ -2,7 +2,8 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { userId } from "./identity";
-import { capacity } from "./roomData";
+import { capacity, getPlayable, lookup } from "./roomData";
+import { presenceLifetime } from "../src/lib/presence";
 
 export function findPlayer(ctx: QueryCtx, code: string, token: string) {
   return ctx.db
@@ -22,41 +23,72 @@ export async function requireMember(ctx: MutationCtx, code: string, token: strin
 
 export async function bindMember(
   ctx: MutationCtx,
-  roomId: Id<"rooms">,
   existing: Doc<"players"> | null,
-  signedIn: boolean | undefined,
-  guestKey: string | undefined,
+  {
+    code,
+    roomId,
+    signedIn,
+    guestKey,
+  }: {
+    code: string;
+    roomId?: Id<"rooms">;
+    signedIn?: boolean;
+    guestKey?: string;
+  },
 ) {
   if (guestKey !== undefined && (signedIn || !/^[0-9a-f]{32}$/.test(guestKey)))
     throw new ConvexError("Invalid guest key.");
-  if (!signedIn && !guestKey) {
-    if (existing?.member) throw new ConvexError("Rejoin room");
-    return undefined; // A client from before per-room identities.
-  }
-
-  // Only a verified account can establish or restore a signed-in lease.
-  // Its live WebSocket can renew the same lease using the original token.
+  const legacy = !signedIn && !guestKey;
+  const now = Date.now();
+  const expires = now + presenceLifetime;
+  const live = existing && existing.expires > now;
   const account = signedIn ? await userId(ctx) : null;
-  if (signedIn && !account && (!existing || existing.expires <= Date.now()))
-    throw new ConvexError("Rejoin account");
+  if (signedIn && !account && !live) throw new ConvexError("Rejoin account");
   const owner = signedIn ? (account ? "a:" + account : null) : "g:" + guestKey;
-  if (existing) {
-    const bound = existing.member && (await ctx.db.get("members", existing.member));
+  let bound = existing?.member ? await ctx.db.get("members", existing.member) : null;
+  if (existing && (!legacy || existing.member)) {
     if (
+      legacy ||
       !bound ||
-      bound.roomId !== roomId ||
+      (roomId && roomId !== bound.roomId) ||
       (owner ? bound.owner !== owner : !bound.owner.startsWith("a:"))
     )
       throw new ConvexError("Rejoin room");
-    return bound._id;
+    // Room and account removal revoke leases atomically. A live member can
+    // validate its immutable grid until the last verified puzzle deadline.
+    if (live && bound.playable && (bound.renewUntil ?? 0) >= expires)
+      return { member: bound._id, solo: bound.solo, playable: bound.playable, expires };
   }
-  if (!owner) throw new ConvexError("Rejoin account");
 
-  const member = await ctx.db
-    .query("members")
-    .withIndex("by_room_owner", (q) => q.eq("roomId", roomId).eq("owner", owner))
-    .unique();
-  return member?._id ?? (await ctx.db.insert("members", { roomId, owner }));
+  const entry = await lookup(ctx, code, roomId, expires);
+  if (!entry || (bound && entry.room._id !== bound.roomId))
+    throw new ConvexError("Room not found. Check the code and try again.");
+  const playable = await getPlayable(ctx, entry);
+  const renewUntil = entry.meta?.expiresAt;
+  const lease = { playable, expires: Math.min(expires, renewUntil ?? Infinity) };
+  if (legacy) return { ...lease, member: undefined, solo: undefined };
+  if (!bound) {
+    if (!owner) throw new ConvexError("Rejoin account");
+    const roomId = entry.room._id;
+    bound = await ctx.db
+      .query("members")
+      .withIndex("by_room_owner", (q) => q.eq("roomId", roomId).eq("owner", owner))
+      .unique();
+    if (!bound) {
+      const member = await ctx.db.insert("members", {
+        roomId,
+        owner,
+        playable,
+        renewUntil,
+        solo: true,
+      });
+      return { ...lease, member, solo: true };
+    }
+  }
+  if (!bound.playable || (renewUntil ?? 0) > (bound.renewUntil ?? 0)) {
+    await ctx.db.patch("members", bound._id, { playable, renewUntil });
+  }
+  return { ...lease, member: bound._id, solo: bound.solo };
 }
 
 // Order moves from independent tabs even if they land in the same millisecond.

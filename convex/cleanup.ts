@@ -4,6 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import {
   capacity,
+  deadline,
   removeMembers as clearMembers,
   migrateRoom,
   removeBookmarks as clearBookmarks,
@@ -97,13 +98,26 @@ async function purge(ctx: MutationCtx, meta: Doc<"puzzles">) {
   return true;
 }
 
+// Only advance the shared checkpoint when cleanup actually reaches it.
+// The timer owns rescheduling. A concurrent sweep just moves the checkpoint
+// out of the overdue index and leaves the existing timer in place.
+async function nextDeadline(ctx: MutationCtx, meta: Doc<"puzzles">) {
+  if (meta.deleting) return null;
+  if (meta.expiresAt > Date.now()) return meta.expiresAt;
+  const expiresAt = await deadline(ctx, meta);
+  if (expiresAt <= Date.now()) return null;
+  await ctx.db.patch("puzzles", meta._id, { expiresAt });
+  return expiresAt;
+}
+
 export const expirePuzzle = internalMutation({
   args: { id: v.id("puzzles") },
   handler: async (ctx, { id }) => {
     const meta = await ctx.db.get("puzzles", id);
     if (!meta) return;
-    if (meta.expiresAt > Date.now()) {
-      await ctx.scheduler.runAt(meta.expiresAt, internal.cleanup.expirePuzzle, { id });
+    const next = await nextDeadline(ctx, meta);
+    if (next !== null) {
+      await ctx.scheduler.runAt(next, internal.cleanup.expirePuzzle, { id });
       return;
     }
     if (await purge(ctx, meta)) {
@@ -130,7 +144,7 @@ export const sweep = internalMutation({
       .take(batch + 1);
     let more = legacy.length > batch || overdue.length > batch;
     for (const meta of overdue.slice(0, batch)) {
-      if (await purge(ctx, meta)) more = true;
+      if ((await nextDeadline(ctx, meta)) === null && (await purge(ctx, meta))) more = true;
     }
     if (more) {
       await ctx.scheduler.runAfter(0, internal.cleanup.sweep, {});

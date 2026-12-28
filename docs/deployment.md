@@ -22,6 +22,12 @@ Convex supplies the public client URL and HTTP actions URL. Both URLs are compil
 
 The production script and legacy redirect are specific to this installation. For a separate installation, choose your own Worker and domain in [cloudflare.config.ts](../cloudflare.config.ts), update the origin in [the redirect](../src/hooks.server.ts) and [its test](../tests/domain.test.ts), and replace the target URL checks and verification URLs in the deployment script before publishing.
 
+## Usage warnings
+
+Each release checks the current deployment's [Convex usage](https://docs.convex.dev/production/usage-limits). The build log warns at 0.05 GB in a day or 0.6 GB in a month for either database I/O or egress, and at 50,000 calls in a day or 600,000 in a month. The check runs only at deploy time. It never blocks a release. To check between deployments, run `vp exec convex deployment usage --deployment <target> --json | vp exec node scripts/usage.mjs`.
+
+Convex also supports ongoing warnings configured per deployment. Run `vp exec convex deployment usage-limits list --deployment <target>` to see them. The native thresholds use whole units. Warnings leave the service running. Review [team usage and plan allowances](https://docs.convex.dev/production/state/limits) separately if other projects share the account.
+
 ## Local verification
 
 `vp run deploy:check` builds the Worker and performs a deployment dry run. `vp preview` serves that build locally. A dry run does not publish a Worker or deploy Convex functions.

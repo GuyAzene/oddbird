@@ -41,6 +41,7 @@ export default defineSchema({
     clueCount: v.optional(v.number()),
     // One bit per physical square. Older puzzles acquire it on first use.
     playable: v.optional(v.bytes()),
+    // Earliest cleanup check. Individual rooms can extend this deadline.
     expiresAt: v.number(),
     shareToken: v.optional(v.string()),
     deleting: v.optional(v.boolean()),
@@ -72,12 +73,15 @@ export default defineSchema({
         filled: v.number(),
         answers: v.optional(v.id("answers")),
         lastPlayed: v.number(),
+        // Only a real letter change renews a copy, never opening an invite.
+        renewUntil: v.optional(v.number()),
       }),
     ),
   )
     .index("by_code", ["code"])
     .index("by_holder_activity", ["holder", "lastPlayed"])
-    .index("by_puzzle_holder", ["puzzleId", "holder"]),
+    .index("by_puzzle_holder", ["puzzleId", "holder"])
+    .index("by_puzzle_renewal", ["puzzleId", "renewUntil"]),
   // A room code can be reused after deletion. Bookmarks follow only the
   // original room, and never make the viewer a holder of the puzzle.
   joinedRooms: defineTable({
@@ -92,6 +96,11 @@ export default defineSchema({
   members: defineTable({
     roomId: v.id("rooms"),
     owner: v.string(),
+    // Only set once the room has verified there are no sibling leases.
+    solo: v.optional(v.boolean()),
+    // Immutable grid and a conservative deadline for validating a live cursor.
+    playable: v.optional(v.bytes()),
+    renewUntil: v.optional(v.number()),
   })
     .index("by_room_owner", ["roomId", "owner"])
     .index("by_owner", ["owner"]),

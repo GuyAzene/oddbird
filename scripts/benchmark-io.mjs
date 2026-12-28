@@ -1,7 +1,7 @@
 // Run `vp exec node scripts/benchmark-io.mjs` alongside an otherwise idle anonymous
-// `vp run start`. Pass --legacy to replay clients without tentative clues. Creates a local
-// room. Excludes setup, photo crops and the 222 seed writes. Replays at full
-// speed to compare database bytes, not wall time or WebSocket traffic.
+// `vp run start`. Use --five for five clients or --legacy for older clients.
+// Creates a local room. Excludes setup, photo crops and the 222 seed writes.
+// Replays at full speed to compare database bytes across revisions.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -35,9 +35,10 @@ const cells = grid.entries.flatMap((_, cell) => (grid.empty(cell) ? [cell] : [])
 // Keep the last square occupied so the packed letters span the whole board.
 const seed = [...cells.slice(0, 221), cells.at(-1)];
 const secret = () => crypto.randomUUID().replaceAll("-", "");
-const clients = [new ConvexClient(url), new ConvexClient(url)];
-const latest = [new Map(), new Map()];
-const cursors = [new Map(), new Map()];
+const count = process.argv.includes("--five") ? 5 : 2;
+const clients = Array.from({ length: count }, () => new ConvexClient(url));
+const latest = clients.map(() => new Map());
+const cursors = clients.map(() => new Map());
 const states = [];
 async function until(ready, message) {
   const deadline = Date.now() + 3000;
@@ -46,7 +47,7 @@ async function until(ready, message) {
     await wait(2);
   }
 }
-function seenByBoth(cell, value) {
+function seenByAll(cell, value) {
   return until(
     () => latest.every((letters) => letters.get(cell) === value),
     `Clients did not converge on cell ${cell}`,
@@ -56,7 +57,7 @@ function seenByBoth(cell, value) {
 let start;
 try {
   const code = await clients[0].mutation(rooms.create, { puzzle: sample });
-  const guests = ["אורי", "נועה"].map((name) => ({
+  const guests = ["אורי", "נועה", "דוד", "גיא", "הדר"].slice(0, count).map((name) => ({
     code,
     name,
     token: secret(),
@@ -70,14 +71,14 @@ try {
       code,
       cell,
       value,
-      ...(legacy ? {} : { token: guests[i].token }),
+      ...(legacy ? {} : { token: guests[i].token, roomId: guests[i].roomId }),
     });
   }
 
   // Returning guests keep the same identities under fresh tab tokens.
   if (!legacy) {
     for (const i of clients.keys()) ids[i] = await pulse(i, null);
-    assert.notEqual(ids[0], ids[1]);
+    assert.equal(new Set(ids).size, count);
   }
   for (const [i, cell] of seed.entries()) await write(i % 2, cell, "א");
   if (!legacy) {
@@ -89,7 +90,8 @@ try {
 
   start = Date.now() / 1000;
   for (const [i, client] of clients.entries()) {
-    assert(await client.query(legacy ? rooms.load : rooms.open, { code }));
+    const opened = await client.query(legacy ? rooms.load : rooms.open, { code });
+    assert(opened);
     const id = await pulse(i, cells[i]);
     if (!legacy) assert.equal(id, ids[i]);
     ids[i] = id;
@@ -102,25 +104,26 @@ try {
         latest[i] = new Map(rows.map(({ cell, value }) => [cell, value]));
       });
     } else {
-      client.onUpdate(rooms.play, { code }, (state) => {
+      guests[i].roomId = opened.roomId;
+      client.onUpdate(rooms.play, { code, roomId: opened.roomId }, (state) => {
         assert(state, "Benchmark room disappeared");
         states[i] = state;
         latest[i] = new Map(state.cells.split(" ").flatMap((v, cell) => (v ? [[cell, v]] : [])));
       });
     }
   }
-  await seenByBoth(seed.at(-1), "א");
+  await seenByAll(seed.at(-1), "א");
   for (const letters of latest) assert.equal(letters.size, 222);
-  for (let i = 0; i < 24; i++) await pulse(i % 2, cells[i % 2]);
+  for (let i = 0; i < 24; i++) await pulse(i % count, cells[i % count]);
   for (const cell of cells.slice(222, 242)) {
     await pulse(0, cell);
     await write(0, cell, "ב");
-    await seenByBoth(cell, "ב");
-    assert.equal(cursors[1].get(ids[0]), cell);
+    await seenByAll(cell, "ב");
+    await until(() => cursors.every((map) => map.get(ids[0]) === cell), "Cursor update missed");
   }
   await Promise.all([write(0, cells[0], "ג"), write(1, cells[1], "ד")]);
-  await seenByBoth(cells[0], "ג");
-  await seenByBoth(cells[1], "ד");
+  await seenByAll(cells[0], "ג");
+  await seenByAll(cells[1], "ד");
   assert.deepEqual(latest[0], latest[1]);
   assert.equal(latest[0].size, 242);
   assert.equal(cursors[0].get(ids[1]), cells[1]);
@@ -130,6 +133,7 @@ try {
     for (const tentative of [true, false]) {
       await clients[0].mutation(rooms.setTentative, {
         code,
+        roomId: guests[0].roomId,
         token: guests[0].token,
         clue,
         tentative,
@@ -185,10 +189,10 @@ assert(complete, "Missing benchmark end marker");
 const functions = [open, play, "rooms:players", "rooms:pulse", "rooms:write", "rooms:leave"];
 if (legacy) functions.push("rooms:exists");
 assert.deepEqual(Object.keys(totals).sort(), functions.sort());
-assert.equal(totals[open].calls, 2);
-assert.equal(totals["rooms:pulse"].calls, 46);
+assert.equal(totals[open].calls, count);
+assert.equal(totals["rooms:pulse"].calls, 44 + count);
 assert.equal(totals["rooms:write"].calls, 22);
-assert.equal(totals["rooms:leave"].calls, 2);
+assert.equal(totals["rooms:leave"].calls, count);
 if (!legacy) {
   assert.deepEqual(Object.keys(flags).sort(), [play, "rooms:setTentative"]);
   assert.equal(flags["rooms:setTentative"].calls, 2);
@@ -197,7 +201,7 @@ function bytes(table) {
   return Object.values(table).reduce((sum, x) => sum + x.read + x.written, 0);
 }
 console.log(
-  legacy ? "Legacy clients" : "Two returning guests with live letters and tentative clues",
+  legacy ? "Legacy clients" : `${count} returning guests with live letters and tentative clues`,
 );
 console.table(totals);
 console.log(

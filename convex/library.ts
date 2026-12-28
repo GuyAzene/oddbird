@@ -8,7 +8,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { userId } from "./identity";
-import { addRoom, lookup, migrateRoom, removeCopy } from "./roomData";
+import { addRoom, byCode, deadline, lookup, migrateRoom, removeCopy } from "./roomData";
 
 async function requireUser(ctx: QueryCtx) {
   const viewer = await userId(ctx);
@@ -46,7 +46,7 @@ async function describe(ctx: QueryCtx, room: Doc<"rooms">) {
     title: meta.title,
     progress: Math.floor((100 * room.filled) / meta.total),
     lastPlayed: room.lastPlayed,
-    expiresAt: meta.expiresAt,
+    expiresAt: await deadline(ctx, meta, room),
   };
 }
 
@@ -131,7 +131,7 @@ async function saveVisit(ctx: MutationCtx, viewer: string, code: string, importe
   const now = Date.now();
   if (!entry) return;
   if (entry.meta) {
-    if (entry.room.holder === viewer || entry.meta.expiresAt <= now) return;
+    if (entry.room.holder === viewer) return;
   } else await migrateRoom(ctx, entry.room);
   const roomId = entry.room._id;
   const previous = await bookmark(ctx, roomId, viewer);
@@ -178,9 +178,10 @@ export const forget = mutation({
   returns: v.null(),
   handler: async (ctx, { code }) => {
     const viewer = await requireUser(ctx);
-    const entry = await lookup(ctx, code);
-    if (!entry) return null;
-    const previous = await bookmark(ctx, entry.room._id, viewer);
+    // An expired room can still have a bookmark while cleanup is queued.
+    const room = await byCode(ctx, code);
+    if (!room) return null;
+    const previous = await bookmark(ctx, room._id, viewer);
     if (previous) await ctx.db.delete("joinedRooms", previous._id);
     return null;
   },
@@ -201,7 +202,6 @@ export const share = mutation({
   handler: async (ctx, { code }) => {
     const { room, meta } = await ownCopy(ctx, code);
     if (!room.canShare) throw new ConvexError("Only the original uploader can share this puzzle.");
-    if (meta.expiresAt <= Date.now()) throw new ConvexError("This puzzle expired.");
     if (meta.shareToken) return meta.shareToken;
 
     // A puzzle link is separate from every playable room code.
@@ -219,7 +219,9 @@ async function invitation(ctx: QueryCtx, token: string) {
     .query("puzzles")
     .withIndex("by_share", (q) => q.eq("shareToken", token))
     .unique();
-  return meta?.deleting ? null : meta;
+  if (!meta || meta.deleting) return null;
+  const expiresAt = await deadline(ctx, meta);
+  return expiresAt > Date.now() ? { ...meta, expiresAt } : null;
 }
 
 // Opening the link is read-only and reveals neither the original room nor
@@ -239,8 +241,7 @@ export const accept = mutation({
   handler: async (ctx, { token }) => {
     const viewer = await requireUser(ctx);
     const meta = await invitation(ctx, token);
-    if (!meta || meta.expiresAt <= Date.now())
-      throw new ConvexError("This puzzle link is no longer available.");
+    if (!meta) throw new ConvexError("This puzzle link is no longer available.");
     const existing = await ctx.db
       .query("rooms")
       .withIndex("by_puzzle_holder", (q) => q.eq("puzzleId", meta._id).eq("holder", viewer))

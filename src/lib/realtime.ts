@@ -3,6 +3,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Base64, ConvexError } from "convex/values";
 import { api } from "../../convex/_generated/api";
 import { answerLetter, editAnswer, markClue } from "./answer";
+import { presenceLifetime } from "./presence";
 import type { Puzzle } from "./puzzle";
 
 export type Player = {
@@ -167,7 +168,8 @@ export async function connectRoom(
   onRoom: (room: Room) => void,
   onError: (message: string) => void,
   onRemoved?: () => void,
-  authorize?: () => Promise<ConvexHttpClient>,
+  authorize?: (signal: AbortSignal) => Promise<ConvexHttpClient>,
+  onPresenceError?: (message: string) => void,
 ): Promise<Session> {
   const client = new ConvexClient(url);
   const room = { code: code.trim().toUpperCase() };
@@ -175,35 +177,113 @@ export async function connectRoom(
   const identity = authorize ? { signedIn: true } : { guestKey: guestIdentity(name) };
   let cell: number | null = null;
   let closed = false;
-  const pulse = () => client.mutation(api.rooms.pulse, { ...lease, ...identity, name, cell });
-  // Only establish an account identity on join or after losing a lease.
-  // No JWT refresh or account lookup on each letter or cursor movement.
-  let joining: Promise<string> | undefined;
-  function rejoin(): Promise<string> {
-    if (joining) return joining;
-    const request = authorize
-      ? authorize().then((http) => {
-          if (closed) throw new Error("Room closed");
-          return http.mutation(api.rooms.pulse, { ...lease, ...identity, name, cell });
-        })
-      : pulse();
-    joining = request.finally(() => {
-      joining = undefined;
-    });
-    return joining;
-  }
-  const renewalMs = 20_000;
-  let renewAt = Date.now() + renewalMs;
+  let id = "";
   let opened: OpenRoom;
-  let id: string;
+  let pinned: typeof lease & { roomId?: OpenRoom["roomId"] } = lease;
+  let renewAt = 0;
+  let expiresAt = 0;
+  let sent: number | null = null;
+  let failed = false;
+  let renewal: { joining: boolean; promise: Promise<void> } | undefined;
+  let httpPulse: Promise<unknown> | undefined;
+  let watching: ReturnType<typeof watch> | undefined;
+  // Leave 15 seconds for a retry within the 45-second lease. Any cursor
+  // movement renews immediately and starts the idle interval over again.
+  const renewalMs = presenceLifetime - 15_000;
+  const expired = () => !!authorize && Date.now() >= expiresAt;
+
+  async function sendPulse(connection: ConvexHttpClient | ConvexClient) {
+    if (closed) throw new Error("Room closed");
+    const started = Date.now();
+    sent = cell;
+    const request = connection.mutation(api.rooms.pulse, {
+      ...pinned,
+      ...identity,
+      name,
+      cell,
+    });
+    if (connection !== client) httpPulse = request;
+    try {
+      return { started, player: await request };
+    } finally {
+      if (httpPulse === request) httpPulse = undefined;
+    }
+  }
+
+  async function pulse(joining: boolean) {
+    if (!joining || !authorize) return sendPulse(client);
+    // A suspended phone may lose either HTTP request. Abort the token fetch
+    // and the authenticated pulse together so pending edits cannot hang.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12_000);
+    try {
+      const authenticated = await authorize(controller.signal);
+      controller.signal.throwIfAborted();
+      return await sendPulse(authenticated);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  // A signed-in tab needs a fresh token only on entry or after losing its
+  // lease. A wake-up and the first edits all wait on the same rejoin.
+  function renew(joining: boolean): Promise<void> {
+    if (renewal && (!joining || renewal.joining)) return renewal.promise;
+    // A server rejection overrides the local estimate even if rejoining fails.
+    if (joining) expiresAt = 0;
+    const request: Promise<void> = pulse(joining)
+      .then(({ started, player }) => {
+        // A sleeping socket may reply after a newer authenticated join.
+        if (closed || renewal?.promise !== request) return;
+        // Count only confirmed renewals, from send time rather than reply time.
+        expiresAt = started + presenceLifetime;
+        renewAt = started + renewalMs;
+        if (failed) {
+          failed = false;
+          onPresenceError?.("");
+        }
+        if (id !== player) {
+          id = player;
+          watching?.publish();
+        }
+      })
+      .catch((error) => {
+        if (closed || renewal?.promise !== request) return;
+        if (
+          !joining &&
+          authorize &&
+          error instanceof ConvexError &&
+          error.data === "Rejoin account"
+        )
+          return renew(true);
+        if (pinned.roomId) {
+          // A failed token request may never reach sendPulse's cursor snapshot.
+          sent = cell;
+          const now = Date.now();
+          const retryMs = expiresAt > now && !failed ? 5_000 : 20_000;
+          renewAt = Math.min(now + retryMs, expiresAt > now ? expiresAt : Infinity);
+          failed = true;
+          (onPresenceError ?? onError)(message(error));
+        }
+        throw error;
+      })
+      .finally(() => {
+        if (renewal?.promise !== request) return;
+        renewal = undefined;
+        if (pinned.roomId) refresh();
+      });
+    renewal = { joining, promise: request };
+    return request;
+  }
+
   try {
-    const [grid, player] = await withTimeout(
-      Promise.all([client.query(api.rooms.open, room), rejoin()]),
+    const [grid] = await withTimeout(
+      Promise.all([client.query(api.rooms.open, room), renew(true)]),
       15_000,
     );
     if (!grid) throw new ConvexError("Room not found. Check the code and try again.");
     opened = grid;
-    id = player;
+    pinned = { ...lease, roomId: grid.roomId };
   } catch (error) {
     closed = true;
     await client.close();
@@ -212,111 +292,124 @@ export async function connectRoom(
 
   const { puzzle } = opened;
   const photos = roomPhotos(url, room.code, opened);
-  let players: Player[] | undefined;
-  let letters: Room["letters"] | undefined;
-  let tentative: number[] = [];
-  function publish() {
-    if (!closed && letters && players) onRoom({ ...room, puzzle, letters, players, tentative });
-  }
-  function report(error: unknown) {
-    if (!closed) onError(message(error));
-  }
-  const unwatchLetters = client.onUpdate(
-    api.rooms.play,
-    room,
-    (next) => {
-      if (!next) {
-        if (!closed) {
+  const play = { ...room, roomId: opened.roomId };
+  let heartbeat: ReturnType<typeof setTimeout> | undefined;
+  let cached = false;
+
+  // Each pair starts with fresh values. Leave the last rendered board in
+  // place until both queries have reported, and ignore late, detached events.
+  function watch() {
+    let players: Player[] | undefined;
+    let letters: Room["letters"] | undefined;
+    let tentative: number[] = [];
+    let active = true;
+    const publish = () => {
+      if (active && letters && players) onRoom({ ...room, puzzle, letters, players, tentative });
+    };
+    const report = (error: unknown) => {
+      if (active) onError(message(error));
+    };
+    const unwatchLetters = client.onUpdate(
+      api.rooms.play,
+      play,
+      (next) => {
+        if (!active) return;
+        if (!next) {
           close();
           onRemoved?.();
+          return;
         }
-        return;
-      }
-      tentative = next.tentative ?? [];
-      const updated: Room["letters"] = {};
-      next.cells.split(" ").forEach((value, cell) => {
-        if (value) updated[cell] = answerLetter(value);
-      });
-      letters = updated;
-      publish();
-    },
-    report,
-  );
-  const unwatchPlayers = client.onUpdate(
-    api.rooms.players,
-    room,
-    (rows) => {
-      players = rows;
-      publish();
-    },
-    report,
-  );
+        tentative = next.tentative ?? [];
+        const updated: Room["letters"] = {};
+        next.cells.split(" ").forEach((value, index) => {
+          if (value) updated[index] = answerLetter(value);
+        });
+        letters = updated;
+        publish();
+      },
+      report,
+    );
+    const unwatchPlayers = client.onUpdate(
+      api.rooms.players,
+      room,
+      (rows) => {
+        if (!active) return;
+        players = rows;
+        publish();
+      },
+      report,
+    );
+    return {
+      publish,
+      stop() {
+        active = false;
+        unwatchLetters();
+        unwatchPlayers();
+      },
+    };
+  }
 
-  // Cursor updates renew presence too. Keep one pending pulse and wait until
-  // renewal is due unless the cursor has moved since the last send.
-  let heartbeat: ReturnType<typeof setTimeout> | undefined;
-  let sent: number | null = null;
-  let updating = false;
-  let cached = false;
-  async function refresh() {
+  function pause() {
     clearTimeout(heartbeat);
-    if (closed || updating || cached || globalThis.document?.hidden) return;
+    watching?.stop();
+    watching = undefined;
+  }
+
+  function syncVisibility() {
+    if (closed || cached || globalThis.document?.hidden) return pause();
+    watching ??= watch();
+    refresh();
+  }
+
+  // Movement doubles as a heartbeat. Allow an expired signed-in lease to
+  // recover over HTTP even if an old socket pulse still hasn't returned.
+  function refresh() {
+    clearTimeout(heartbeat);
+    if (closed || cached || globalThis.document?.hidden) return;
+    const rejoin = expired();
+    if (renewal && (renewal.joining || !rejoin)) return;
     const now = Date.now();
     if (sent === cell && now < renewAt) {
       heartbeat = setTimeout(refresh, renewAt - now);
       return;
     }
-    updating = true;
-    sent = cell;
-    renewAt = now + renewalMs;
-    try {
-      const currentId = await pulse().catch((error) => {
-        if (authorize && !closed && error instanceof ConvexError && error.data === "Rejoin account")
-          return rejoin();
-        throw error;
-      });
-      // A suspended tab may rejoin with a different ID after its lease expires.
-      if (currentId !== id) {
-        id = currentId;
-        publish();
-      }
-    } catch (error) {
-      report(error);
-    } finally {
-      updating = false;
-      void refresh();
-    }
+    void renew(rejoin).catch(() => {
+      // renew reports the failure and schedules the next attempt.
+    });
   }
-  void refresh();
-  globalThis.document?.addEventListener("visibilitychange", refresh);
-  globalThis.addEventListener?.("focus", refresh);
+  syncVisibility();
+  globalThis.document?.addEventListener("visibilitychange", syncVisibility);
+  globalThis.addEventListener?.("focus", syncVisibility);
   globalThis.addEventListener?.("pagehide", onPageHide);
   globalThis.addEventListener?.("pageshow", onPageShow);
 
   function onPageHide(event: PageTransitionEvent) {
     if (!event.persisted) return close();
     cached = true;
-    clearTimeout(heartbeat);
+    pause();
   }
 
   function onPageShow() {
     cached = false;
-    void refresh();
+    syncVisibility();
   }
 
   function close() {
     if (closed) return;
     closed = true;
     photos.cancel();
-    clearTimeout(heartbeat);
-    globalThis.document?.removeEventListener("visibilitychange", refresh);
-    globalThis.removeEventListener?.("focus", refresh);
+    pause();
+    globalThis.document?.removeEventListener("visibilitychange", syncVisibility);
+    globalThis.removeEventListener?.("focus", syncVisibility);
     globalThis.removeEventListener?.("pagehide", onPageHide);
     globalThis.removeEventListener?.("pageshow", onPageShow);
-    unwatchLetters();
-    unwatchPlayers();
-    // The server expires this participant if the page exits first.
-    void withTimeout(client.mutation(api.rooms.leave, lease), 3_000)
+    // HTTP and socket mutations have independent ordering. An authenticated
+    // rejoin already in flight must not recreate the player after leave.
+    const leave = async () => {
+      if (httpPulse) await httpPulse.catch(() => {});
+      if (!client.closed) await client.mutation(api.rooms.leave, lease);
+    };
+    void withTimeout(leave(), 3_000)
       .catch(() => {})
       .finally(() => client.close());
   }
@@ -325,12 +418,14 @@ export async function connectRoom(
   // never committed, so it is safe to retry once with the same intended value.
   async function edit(send: () => Promise<unknown>) {
     try {
-      if (joining) await joining;
+      if (closed) return;
+      if (renewal?.joining || expired()) await renew(true);
+      if (closed) return;
       try {
         await send();
       } catch (error) {
         if (closed || !(error instanceof ConvexError) || error.data !== "Rejoin room") throw error;
-        id = await rejoin();
+        await renew(true);
         if (!closed) await send();
       }
     } catch (error) {
@@ -349,11 +444,11 @@ export async function connectRoom(
       return edit(() =>
         client.mutation(
           api.rooms.write,
-          { ...lease, cell, value },
+          { ...pinned, cell, value },
           {
             optimisticUpdate(store) {
-              const current = store.getQuery(api.rooms.play, room);
-              if (current) store.setQuery(api.rooms.play, room, editAnswer(current, cell, value));
+              const current = store.getQuery(api.rooms.play, play);
+              if (current) store.setQuery(api.rooms.play, play, editAnswer(current, cell, value));
             },
           },
         ),
@@ -363,11 +458,11 @@ export async function connectRoom(
       return edit(() =>
         client.mutation(
           api.rooms.setTentative,
-          { ...lease, clue, tentative },
+          { ...pinned, clue, tentative },
           {
             optimisticUpdate(store) {
-              const current = store.getQuery(api.rooms.play, room);
-              if (current) store.setQuery(api.rooms.play, room, markClue(current, clue, tentative));
+              const current = store.getQuery(api.rooms.play, play);
+              if (current) store.setQuery(api.rooms.play, play, markClue(current, clue, tentative));
             },
           },
         ),
@@ -376,7 +471,7 @@ export async function connectRoom(
     cursor(next) {
       if (next === cell) return;
       cell = next;
-      void refresh();
+      refresh();
     },
     close,
   };

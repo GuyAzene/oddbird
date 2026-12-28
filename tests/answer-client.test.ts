@@ -31,9 +31,16 @@ it("uses regular letters for incoming legacy updates, outbound edits and optimis
     expect(publish).toHaveBeenCalledWith(expect.objectContaining({ letters: { 2: "צ" } }));
     await session.write(2, "ם");
     const [, args, options] = client.mutation.mock.calls.at(-1)!;
-    expect(args).toEqual({ code: "ABCDEF", cell: 2, value: "מ", token: expect.any(String) });
+    expect(args).toEqual({
+      code: "ABCDEF",
+      roomId: "room",
+      cell: 2,
+      value: "מ",
+      token: expect.any(String),
+    });
     const setQuery = vi.fn();
     options.optimisticUpdate({ getQuery: () => ({ cells: "  צ" }), setQuery });
+    expect(setQuery.mock.calls[0][1]).toEqual({ code: "ABCDEF", roomId: "room" });
     expect(setQuery.mock.calls[0][2]).toEqual({ cells: "  מ" });
   } finally {
     session.close();

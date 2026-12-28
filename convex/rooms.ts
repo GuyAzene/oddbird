@@ -21,6 +21,8 @@ import {
   addRoom,
   capacity,
   expiresAt,
+  getPlayable,
+  playingRoom,
   legacyPhotos,
   lookup,
   maxSide,
@@ -32,7 +34,7 @@ import {
 } from "./roomData";
 
 type Puzzle = Infer<typeof puzzle>;
-const lifetime = 45_000;
+const roomKey = { code: v.string(), roomId: v.optional(v.id("rooms")) };
 
 function inside(p: Puzzle, cell: number) {
   return Number.isInteger(cell) && cell >= 0 && cell < p.rows * p.cols;
@@ -150,7 +152,7 @@ export const exists = query({
 // crop keys. Never pass storage IDs or permanent file URLs to a participant.
 async function openRoom(ctx: QueryCtx, code: string) {
   const entry = await lookup(ctx, code);
-  if (!entry || (entry.meta && entry.meta.expiresAt <= Date.now())) return null;
+  if (!entry) return null;
   const board = entry.meta
     ? await ctx.db.get("boards", entry.meta.board)
     : { puzzle: entry.room.puzzle, preview: undefined };
@@ -204,7 +206,7 @@ export const photos = mutation({
     if (!groups.length || groups.length > maxGroups || new Set(groups).size !== groups.length)
       throw new ConvexError("Invalid photo groups.");
     const entry = await lookup(ctx, code);
-    if (!entry?.meta?.photos || entry.room._id !== roomId || entry.meta.expiresAt <= Date.now())
+    if (!entry?.meta?.photos || entry.room._id !== roomId)
       throw new ConvexError("This room is no longer available.");
     const print = await ctx.db.get("sources", entry.meta.photos);
     if (
@@ -222,12 +224,11 @@ export const photos = mutation({
 
 // One live snapshot for letters and tentative clues. Older tabs still use letters.
 export const play = query({
-  args: { code: v.string() },
+  args: roomKey,
   returns: v.union(answerState, v.null()),
-  handler: async (ctx, { code }) => {
-    const entry = await lookup(ctx, code);
-    if (!entry || (entry.meta && entry.meta.expiresAt <= Date.now())) return null;
-    return (await readAnswers(ctx, entry.room)).state;
+  handler: async (ctx, { code, roomId }) => {
+    const room = await playingRoom(ctx, code, roomId);
+    return room ? (await readAnswers(ctx, room)).state : null;
   },
 });
 
@@ -235,9 +236,9 @@ export const letters = query({
   args: { code: v.string() },
   returns: v.array(v.object({ cell: v.number(), value: v.string() })),
   handler: async (ctx, { code }) => {
-    const entry = await lookup(ctx, code);
-    if (!entry) return [];
-    const { state } = await readAnswers(ctx, entry.room);
+    const room = await playingRoom(ctx, code);
+    if (!room) return [];
+    const { state } = await readAnswers(ctx, room);
     return state.cells.split(" ").flatMap((value, cell) => (value ? [{ cell, value }] : []));
   },
 });
@@ -260,20 +261,24 @@ async function saveAnswers(
     await migrateRoom(ctx, entry.room, { answers, filled: legacy.length + (delta ?? 0) });
     return;
   }
-  const { room, meta } = entry;
+  const { room } = entry;
   // Marking a clue does not turn an idle board into a newly played one.
   if (delta === undefined) {
     if (!room.answers) await ctx.db.patch("rooms", room._id, { answers });
     return;
   }
   const now = Date.now();
-  await ctx.db.patch("rooms", room._id, { answers, filled: room.filled + delta, lastPlayed: now });
-  await ctx.db.patch("puzzles", meta._id, { expiresAt: expiresAt(now, room.holder) });
+  await ctx.db.patch("rooms", room._id, {
+    answers,
+    filled: room.filled + delta,
+    lastPlayed: now,
+    renewUntil: expiresAt(now, room.holder),
+  });
 }
 
 export const write = mutation({
   args: {
-    code: v.string(),
+    ...roomKey,
     cell: v.number(),
     value: v.string(),
     token: v.optional(v.string()),
@@ -281,12 +286,11 @@ export const write = mutation({
     clue: v.optional(v.number()),
   },
   returns: v.null(),
-  handler: async (ctx, { code, cell, value: input, token, clue = -1 }) => {
+  handler: async (ctx, { code, roomId, cell, value: input, token, clue = -1 }) => {
     const value = answerLetter(input);
-    const entry = await lookup(ctx, code);
-    if (!entry || (entry.meta && entry.meta.expiresAt <= Date.now()))
-      throw new ConvexError("This room is no longer available.");
-    await requirePlayable(ctx, entry, cell);
+    const entry = await lookup(ctx, code, roomId);
+    if (!entry) throw new ConvexError("This room is no longer available.");
+    requirePlayable(await getPlayable(ctx, entry), cell);
     if (value && !/^[\p{L}\p{N}]\p{M}{0,5}$/u.test(value)) {
       throw new ConvexError("Enter one letter or digit.");
     }
@@ -309,12 +313,11 @@ export const write = mutation({
 });
 
 export const setTentative = mutation({
-  args: { code: v.string(), token: v.string(), clue: v.number(), tentative: v.boolean() },
+  args: { ...roomKey, token: v.string(), clue: v.number(), tentative: v.boolean() },
   returns: v.null(),
-  handler: async (ctx, { code, token, clue, tentative }) => {
-    const entry = await lookup(ctx, code);
-    if (!entry || (entry.meta && entry.meta.expiresAt <= Date.now()))
-      throw new ConvexError("This room is no longer available.");
+  handler: async (ctx, { code, roomId, token, clue, tentative }) => {
+    const entry = await lookup(ctx, code, roomId);
+    if (!entry) throw new ConvexError("This room is no longer available.");
     await requireMember(ctx, code, token);
     await requireClue(ctx, entry, clue);
     const { state, legacy } = await readAnswers(ctx, entry.room);
@@ -402,7 +405,7 @@ export const players = query({
 
 export const pulse = mutation({
   args: {
-    code: v.string(),
+    ...roomKey,
     token: v.string(),
     name: v.string(),
     cell: v.union(v.number(), v.null()),
@@ -410,19 +413,19 @@ export const pulse = mutation({
     guestKey: v.optional(v.string()),
   },
   returns: v.union(v.id("members"), v.id("players")),
-  handler: async (ctx, { code, token, name, cell, signedIn, guestKey }) => {
-    const entry = await lookup(ctx, code);
-    if (!entry || (entry.meta && entry.meta.expiresAt <= Date.now()))
-      throw new ConvexError("Room not found. Check the code and try again.");
+  handler: async (ctx, args) => {
+    const { code, token, name, cell, guestKey } = args;
     if (!/^[0-9a-f]{32}$/.test(token) || token === guestKey)
       throw new ConvexError("Reload to rejoin the room.");
     const existing = await findPlayer(ctx, code, token);
-    if (cell !== null && cell !== existing?.cell) await requirePlayable(ctx, entry, cell);
-    const member = await bindMember(ctx, entry.room._id, existing, signedIn, guestKey);
+    const { member, solo, playable, expires } = await bindMember(ctx, existing, args);
+    if (cell !== null) requirePlayable(playable, cell);
     const now = Date.now();
-    const expires = Math.min(now + lifetime, entry.meta?.expiresAt ?? Infinity);
     if (existing && existing.expires > now) {
-      const moved = member && cell !== existing.cell ? await nextMove(ctx, member) : existing.moved;
+      let moved = existing.moved;
+      if (member && cell !== existing.cell) {
+        moved = solo ? Math.max(now, (moved ?? 0) + 1) : await nextMove(ctx, member);
+      }
       await ctx.db.patch("players", existing._id, { cell, expires, moved });
       return member ?? existing._id;
     }
@@ -436,6 +439,9 @@ export const pulse = mutation({
     }
     if (people.length === capacity) throw new ConvexError("This room is full.");
     const sibling = member && people.find((p) => p.member === member);
+    // Joining already checks the whole room for capacity. Changing this flag
+    // and inserting the lease in the same transaction also orders racing moves.
+    if (member && solo !== !sibling) await ctx.db.patch("members", member, { solo: !sibling });
     const color =
       sibling?.color ??
       [0, 1, 2, 3, 4, 5].find((i) => !people.some((p) => p.color === i)) ??

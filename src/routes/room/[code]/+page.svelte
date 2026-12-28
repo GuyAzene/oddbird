@@ -60,6 +60,7 @@
   let board = $state<PlayBoard>();
   let user = $state("");
   let error = $state("");
+  let presenceError = $state("");
   let joining = $state(false);
   let account = $state.raw<Account>();
   let canShare = $state(false);
@@ -189,6 +190,7 @@
     if (joining || !chosen) return;
     joining = true;
     error = "";
+    presenceError = "";
     modal = null;
     user = chosen;
     saveName(user, account?.id);
@@ -200,8 +202,8 @@
       const id = account?.id;
       let firstClient: ReturnType<typeof accountClient> | undefined;
       const authorize = id
-        ? () => {
-            const client = accountClient(id);
+        ? (signal: AbortSignal) => {
+            const client = accountClient(id, signal);
             if (!room) firstClient = client;
             return client;
           }
@@ -213,6 +215,7 @@
         (data) => {
           if (stopped) return;
           const first = !room;
+          const previousProgress = progress;
           room = data;
           if (first) {
             photos = data.puzzle.sources ?? {};
@@ -226,6 +229,8 @@
               if (!phone.current) board?.focusBoard();
             });
           }
+          // Cursor updates should never serialize a guest's entire history.
+          if (!first && (id || previousProgress === progress)) return;
           const visit = { title: data.puzzle.title, code, progress };
           if (!id) remember(visit);
           else if (first) {
@@ -260,6 +265,7 @@
           error = "This room expired or its owner removed it.";
         },
         authorize,
+        (message) => (presenceError = message),
       );
       if (stopped) next.close();
       else {
@@ -576,13 +582,14 @@
       {:else if !modal}<span class="line"><LoaderCircle class="spin" />Opening {code}…</span>{/if}
     </div>
   {:else}
-    {#if error || (failed && modal !== "invite")}
+    {#if error || presenceError || (failed && modal !== "invite")}
       <div class="error spread" role="alert">
-        {error || "Open Invite and select the link to copy it."}<button
+        {error || presenceError || "Open Invite and select the link to copy it."}<button
           class="icon"
           aria-label="Dismiss"
           onclick={() => {
             error = "";
+            presenceError = "";
             failed = false;
           }}><X size={18} /></button
         >

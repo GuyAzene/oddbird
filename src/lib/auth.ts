@@ -17,15 +17,17 @@ export function failure(error: unknown, fallback: string) {
 
 // Never persist a bearer token. Each private operation gets a fresh short-lived
 // JWT from the browser's first-party session. Room codes remain guest invitations.
-export async function accountClient(expectedId: string) {
-  const { data, error } = await auth.convex.token();
+export async function accountClient(expectedId: string, signal?: AbortSignal) {
+  const { data, error } = await auth.convex.token({ fetchOptions: { signal } });
   if (error || !data?.token) throw new Error("Sign in again to use your puzzles.");
   // A second tab may have switched accounts since the user opened the page.
   // This client-side check is for UX. Convex verifies the JWT on each request.
   const payload = data.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
   if (JSON.parse(atob(payload)).sub !== expectedId)
     throw new Error("Your account changed. Reload and try again.");
-  const client = new ConvexHttpClient(PUBLIC_CONVEX_URL);
+  const client = new ConvexHttpClient(PUBLIC_CONVEX_URL, {
+    fetch: signal ? (resource, options) => fetch(resource, { ...options, signal }) : undefined,
+  });
   client.setAuth(data.token);
   return client;
 }

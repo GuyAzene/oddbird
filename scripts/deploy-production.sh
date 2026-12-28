@@ -17,6 +17,11 @@ fi
 vp exec convex deploy --typecheck enable \
   --cmd-url-env-var-name CONVEX_TARGET_URL \
   --cmd 'test "$CONVEX_TARGET_URL" = "$PUBLIC_CONVEX_URL"'
+# Native warnings use whole GB. Check smaller thresholds on each release
+# without putting a monitoring job on the production deployment.
+if ! vp exec convex deployment usage --json | vp exec node scripts/usage.mjs; then
+  echo "Warning: Convex usage report unavailable. Check the deployment dashboard." >&2
+fi
 unset CONVEX_DEPLOY_KEY
 vp exec cf deploy --prebuilt
 

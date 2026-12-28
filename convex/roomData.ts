@@ -17,19 +17,55 @@ export function expiresAt(now: number, holder?: string) {
   return now + (holder ? 14 : 2) * day;
 }
 
-function byCode(ctx: QueryCtx, code: string) {
+export function byCode(ctx: QueryCtx, code: string) {
   return ctx.db
     .query("rooms")
     .withIndex("by_code", (q) => q.eq("code", code))
     .unique();
 }
 
-export async function lookup(ctx: QueryCtx, code: string): Promise<Entry | null> {
-  const room = await byCode(ctx, code);
-  if (!room) return null;
+// Keep the shared puzzle off the letter write path. A single indexed lookup
+// covers every independent copy, even after the original uploader leaves.
+export async function deadline(ctx: QueryCtx, meta: Doc<"puzzles">, room?: Copy) {
+  const known = Math.max(meta.expiresAt, room?.renewUntil ?? 0);
+  if (room && (!room.holder || (room.canShare && !meta.shareToken))) return known;
+  const latest = await ctx.db
+    .query("rooms")
+    .withIndex("by_puzzle_renewal", (q) => q.eq("puzzleId", meta._id).gt("renewUntil", known))
+    .order("desc")
+    .first();
+  return latest && "renewUntil" in latest ? (latest.renewUntil ?? known) : known;
+}
+
+async function metadata(ctx: QueryCtx, room: Doc<"rooms">, through: number): Promise<Entry | null> {
   if ("puzzle" in room) return { room, meta: null };
   const meta = await ctx.db.get("puzzles", room.puzzleId);
-  return meta && !meta.deleting ? { room, meta } : null;
+  if (!meta || meta.deleting) return null;
+  // Only resolve other copies near the known deadline. Never turn a delayed
+  // cleanup job into permission to reopen an expired room.
+  const known = Math.max(meta.expiresAt, room.renewUntil ?? 0);
+  const until = known > through ? known : await deadline(ctx, meta, room);
+  return until > Date.now() ? { room, meta: { ...meta, expiresAt: until } } : null;
+}
+
+export async function lookup(
+  ctx: QueryCtx,
+  code: string,
+  roomId?: Id<"rooms">,
+  through = Date.now(),
+) {
+  const room = await byCode(ctx, code);
+  if (!room || (roomId && roomId !== room._id)) return null;
+  return metadata(ctx, room, through);
+}
+
+// The room is deleted atomically with its answers. Once edited, its own
+// renewal is sufficient until it lapses, including for live subscriptions.
+export async function playingRoom(ctx: QueryCtx, code: string, roomId?: Id<"rooms">) {
+  const room = await byCode(ctx, code);
+  if (!room || (roomId && roomId !== room._id)) return null;
+  if ("renewUntil" in room && (room.renewUntil ?? 0) > Date.now()) return room;
+  return (await metadata(ctx, room, Date.now()))?.room ?? null;
 }
 
 async function boardFor(ctx: QueryCtx, entry: Entry) {
@@ -46,10 +82,7 @@ function playableMask(grid: ReturnType<typeof gridFor>) {
 }
 
 // The grid is immutable. Validate moves and keystrokes without loading clues.
-export async function requirePlayable(ctx: MutationCtx, entry: Entry, cell: number) {
-  const dimensions = entry.meta ?? entry.room.puzzle;
-  if (!Number.isInteger(cell) || cell < 0 || cell >= dimensions.rows * dimensions.cols)
-    throw new ConvexError("Select an open cell.");
+export async function getPlayable(ctx: MutationCtx, entry: Entry) {
   let mask = entry.meta?.playable;
   if (!mask) {
     const board = await boardFor(ctx, entry);
@@ -62,7 +95,18 @@ export async function requirePlayable(ctx: MutationCtx, entry: Entry, cell: numb
       });
     }
   }
-  if (!(new Uint8Array(mask)[cell >> 3] & (1 << (cell & 7))))
+  return mask;
+}
+
+export function requirePlayable(mask: ArrayBuffer, cell: number) {
+  // Pad bits at the end of the mask are always zero. Reject oversized input
+  // before bitwise arithmetic truncates it to a signed 32-bit number.
+  if (
+    !Number.isInteger(cell) ||
+    cell < 0 ||
+    cell >= mask.byteLength * 8 ||
+    !(new Uint8Array(mask)[cell >> 3] & (1 << (cell & 7)))
+  )
     throw new ConvexError("Select an open cell.");
 }
 
@@ -236,8 +280,13 @@ export async function removeCopy(ctx: MutationCtx, room: Copy, meta: Doc<"puzzle
     .withIndex("by_puzzle_holder", (q) => q.eq("puzzleId", meta._id))
     .first();
   if (!remaining) await removePuzzle(ctx, meta);
-  else if (room.canShare && meta.shareToken)
-    await ctx.db.patch("puzzles", meta._id, { shareToken: undefined });
+  else {
+    // Deleting the most recently played copy must not shorten its siblings' lives.
+    await ctx.db.patch("puzzles", meta._id, {
+      expiresAt: Math.max(meta.expiresAt, room.renewUntil ?? 0),
+      ...(room.canShare ? { shareToken: undefined } : {}),
+    });
+  }
 }
 
 export async function removePuzzle(ctx: MutationCtx, meta: Doc<"puzzles">) {

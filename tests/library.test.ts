@@ -229,6 +229,85 @@ it("extends guest retention only from actual edits and honors the new deadline",
   await expectCleared(db);
 });
 
+it("does not renew a puzzle when a friend accepts or imports it just before expiry", async () => {
+  const { db, owner, friend, other } = setup();
+  const code = await owner.mutation(rooms.create, { puzzle });
+  const token = await owner.mutation(library.share, { code });
+  await vi.advanceTimersByTimeAsync(14 * day - 1_000);
+  const copy = await friend.mutation(library.accept, { token });
+  await other.mutation(library.importRecents, { codes: [copy] });
+  const expiresAt = start + 14 * day;
+  expect((await friend.query(library.home)).items).toMatchObject([
+    { code: copy, lastPlayed: expiresAt - 1_000, expiresAt },
+  ]);
+  expect((await other.query(library.home)).joined).toMatchObject([{ code: copy, expiresAt }]);
+  await vi.advanceTimersByTimeAsync(1_000);
+  await db.finishInProgressScheduledFunctions();
+  await expectCleared(db);
+});
+
+it("keeps the latest edit deadline after the writer removes a copy or deletes their account", async () => {
+  const { db, owner, friend, other } = setup();
+  const code = await owner.mutation(rooms.create, { puzzle });
+  const token = await owner.mutation(library.share, { code });
+  const copy = await friend.mutation(library.accept, { token });
+  const remaining = await other.mutation(library.accept, { token });
+  await vi.advanceTimersByTimeAsync(day);
+  await db.mutation(rooms.write, { code: copy, cell: 1, value: "A" });
+  await friend.mutation(library.remove, { code: copy });
+  expect(await db.query(library.preview, { token })).toMatchObject({ expiresAt: start + 15 * day });
+
+  await vi.advanceTimersByTimeAsync(day);
+  await db.mutation(rooms.write, { code, cell: 1, value: "B" });
+  await db.mutation(internal.cleanup.removeAccount, { userId: "owner" });
+  expect(await db.query(library.preview, { token })).toBeNull();
+  expect((await other.query(library.home)).items).toMatchObject([
+    { code: remaining, progress: 0, expiresAt: start + 16 * day },
+  ]);
+  await vi.advanceTimersByTimeAsync(14 * day - 1);
+  await db.finishInProgressScheduledFunctions();
+  await expectPhotos(db, remaining, puzzle);
+  await vi.advanceTimersByTimeAsync(1);
+  await db.finishInProgressScheduledFunctions();
+  await expectCleared(db);
+});
+
+it("rechecks shared renewals when the sweep beats the original timer", async () => {
+  const { db, owner, friend } = setup();
+  const code = await owner.mutation(rooms.create, { puzzle });
+  const token = await owner.mutation(library.share, { code });
+  const copy = await friend.mutation(library.accept, { token });
+  const original = await db.run(({ db }) => db.query("puzzles").unique());
+  for (const value of ["A", "B", ""]) {
+    await vi.advanceTimersByTimeAsync(1_000);
+    await db.mutation(rooms.write, { code: copy, cell: 1, value });
+    expect(await db.query(library.preview, { token })).toMatchObject({
+      expiresAt: Date.now() + 14 * day,
+    });
+  }
+  // Public deadlines are exact without rewriting the shared document per letter.
+  expect.soft(await db.run(({ db }) => db.query("puzzles").unique())).toEqual(original);
+  const deadline = Date.now() + 14 * day;
+  const firstDeadline = start + 14 * day;
+  await vi.advanceTimersByTimeAsync(firstDeadline - Date.now() - 1);
+  // Move the wall clock to the original deadline with its timer still queued.
+  vi.setSystemTime(firstDeadline);
+  await expectPhotos(db, code, puzzle);
+  await db.mutation(internal.cleanup.sweep, {});
+  await vi.advanceTimersByTimeAsync(1);
+  await db.finishInProgressScheduledFunctions();
+  const timers = await db.run(({ db }) => db.system.query("_scheduled_functions").take(5));
+  expect(timers.filter((timer) => timer.state.kind === "pending")).toMatchObject([
+    { scheduledTime: deadline },
+  ]);
+  expect((await owner.query(library.home)).items).toMatchObject([{ code, expiresAt: deadline }]);
+  await vi.advanceTimersByTimeAsync(deadline - Date.now() - 1);
+  expect(await db.query(rooms.play, { code: copy })).toMatchObject({ cells: "" });
+  await vi.advanceTimersByTimeAsync(1);
+  await db.finishInProgressScheduledFunctions();
+  await expectCleared(db);
+});
+
 it("renews all copies on a move, keeps progress separate and expires a large family in batches", async () => {
   const { db, owner, friend } = setup();
   const code = await owner.mutation(rooms.create, { puzzle });

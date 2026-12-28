@@ -29,7 +29,13 @@ Each room has its own compact answer document. Spaces separate squares, includin
 
 Keep the current Convex backend when rolling back the frontend. It understands earlier formats for both letters and photos. Tabs using the old room loader can still play but may need a refresh to see all the printed clues.
 
-With an otherwise idle local backend running, use `vp exec node scripts/benchmark-io.mjs` to compare database I/O across versions. It creates a local room with 222 letters, connects two players, and verifies live cursors, 20 individual letters and two simultaneous edits. It counts Convex database bytes including retries. Setup and initial room loads are excluded. Marking and confirming a word are measured separately. Pass `--legacy` to replay older clients that subscribe to letters alone. It uses no AI calls.
+Each device holds a 45-second presence lease. A room membership stores a copy of the playable-square mask and a verified expiry deadline. A live cursor can move without rereading puzzle and room metadata until it approaches that deadline. A second device joining the same account switches cursor ordering to compare device timestamps. Closing or deleting a room revokes its leases in the same transaction.
+
+Hidden tabs pause both subscriptions. On return the client waits for fresh answers and players. After a long sleep, a signed-in device renews through the authenticated connection before sending edits. An open tab keeps the original room ID so a recycled invite code cannot redirect edits into another room.
+
+Each changed letter records a renewal deadline on that room. The shared puzzle's `expiresAt` is the earliest time cleanup should check again. The library and cleanup job can find the latest renewal across independent copies through the `by_puzzle_renewal` index. Removing a copy preserves its deadline for any remaining rooms. Accepting an invitation, marking a tentative answer or resending the same letter does not extend retention.
+
+With an otherwise idle local backend running, use `vp exec node scripts/benchmark-io.mjs` to compare database I/O across versions. It creates a local room with 222 letters, connects two players, and verifies live cursors, 20 individual letters and two simultaneous edits. It counts Convex database bytes including retries. Setup and initial room loads are excluded. Marking and confirming a word are measured separately. Pass `--five` for five players or `--legacy` to replay older clients that subscribe to letters alone. It uses no AI calls.
 
 ## Loading and measuring photos
 
