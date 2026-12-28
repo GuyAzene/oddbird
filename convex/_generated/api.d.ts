@@ -20,6 +20,7 @@ import type * as members from "../members.js";
 import type * as photos from "../photos.js";
 import type * as roomData from "../roomData.js";
 import type * as rooms from "../rooms.js";
+import type * as scans from "../scans.js";
 
 import type {
   ApiFromModules,
@@ -40,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   photos: typeof photos;
   roomData: typeof roomData;
   rooms: typeof rooms;
+  scans: typeof scans;
 }>;
 
 /**

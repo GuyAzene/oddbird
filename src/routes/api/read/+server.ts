@@ -1,7 +1,8 @@
 import { json, error } from "@sveltejs/kit";
 import { env } from "cloudflare:workers";
 import { puzzleReader } from "../../../lib/server/ocr";
-import type { ReadMode } from "../../../lib/server/vision";
+import { claimScan, sessionCookie } from "../../../lib/server/scanAccess";
+import { validScanPart } from "../../../lib/scanQuota";
 import type { RequestHandler } from "./$types";
 
 export const POST: RequestHandler = async ({ request, url, getClientAddress, setHeaders }) => {
@@ -11,23 +12,33 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress, set
     !request.headers.get("content-type")?.startsWith("application/json")
   )
     error(403, "Upload from the app.");
+  const cookie = sessionCookie(request);
+  if (!cookie) error(401, "Sign in to scan a puzzle.");
   const reader = puzzleReader();
   if (!reader) error(503, "AI reading is unavailable. Enter the clues by hand or try again later.");
   const length = Number(request.headers.get("content-length"));
   if (!length || length > 6500000) error(413, "Try a smaller photo.");
   if (env.IMPORTS && !(await env.IMPORTS.limit({ key: getClientAddress() })).success)
     error(429, "Too many scans. Please wait a minute and retry.");
-  const body = (await request.json().catch(() => null)) as {
-    mode: ReadMode;
-    image: string;
-  } | null;
+  const body = (await request.json().catch(() => null)) as { image?: unknown } | null;
   if (
     !body ||
-    !["sheet", "layout", "crossword", "detail"].includes(body.mode) ||
+    !validScanPart(body) ||
     typeof body.image !== "string" ||
     !/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(body.image)
   )
     error(400, "Invalid photo.");
+  const { allowed, usage } = await claimScan(cookie, body);
+  if (!allowed)
+    return json(
+      { message: `You’ve used all ${usage.limit} scans this month.`, usage },
+      { status: 429 },
+    );
+  setHeaders({
+    "x-scans-used": String(usage.used),
+    "x-scans-limit": String(usage.limit),
+    "x-scans-reset": String(usage.resetAt),
+  });
   try {
     const { parsed } = await reader.read(body.mode, body.image);
     return json(parsed);

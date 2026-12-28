@@ -1,6 +1,7 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import { internal } from "./_generated/api";
 import {
+  env,
   internalAction,
   internalMutation,
   mutation,
@@ -122,8 +123,12 @@ function validateImport(p: Puzzle, sources: Record<string, string>) {
 export const create = mutation({
   args: { puzzle },
   handler: async (ctx, args) => {
-    validate(args.puzzle);
     const holder = (await userId(ctx)) ?? undefined;
+    // Only the local demo and benchmarks seed anonymous puzzles. Use the
+    // backend's own URL, never a client-provided origin or a website setting.
+    if (!holder && !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(env.CONVEX_CLOUD_URL))
+      throw new ConvexError("Sign in to create a puzzle.");
+    validate(args.puzzle);
     const { sources, ...grid } = args.puzzle;
     const print = sources ? await storePhotos(ctx, sources, grid.clues[0]?.cell) : undefined;
     const photos = print?.groups.length

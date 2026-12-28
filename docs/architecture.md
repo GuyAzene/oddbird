@@ -6,7 +6,7 @@ flowchart LR
     B[Player B] <-->|letters and cursors| C
     A -->|app, sign-in, scan| W[SvelteKit on Cloudflare Workers]
     B -->|app and sign-in| W
-    W <-->|accounts and saved rooms| C
+    W <-->|accounts, scan allowance and saved rooms| C
     W -->|optional image reading| O[Anthropic or OpenRouter]
     C -->|optional account email| E[Resend]
     C <--> F[Convex File Storage]
@@ -14,10 +14,11 @@ flowchart LR
 
 ## From photo to room
 
-1. The browser scales the image and looks for grid lines, blocks, arrows and clue cells in [scan.ts](../src/lib/scan.ts). If the grid is unclear, the reader can examine the whole layout.
-2. For arrowwords, [batches.ts](../src/lib/batches.ts) packs clue crops into labeled sheets. Numbered crosswords use the page. The [read endpoint](../src/routes/api/read/+server.ts) selects a single vision provider. Without a configured provider the player can fill in the clues manually.
-3. [reader.ts](../src/lib/reader.ts) aligns the text with cells and answer directions. [Review](../src/lib/Review.svelte) shows missing clues and questionable readings. Review also lets the player correct the grid and upload a close-up.
-4. [rooms.ts](../convex/rooms.ts) creates a private room. [realtime.ts](../src/lib/realtime.ts) connects each browser to Convex. A player can invite collaborators into the room or share a blank copy from their library.
+1. Scanning requires a signed-in account. [Auth return paths](../src/lib/authReturn.ts) let sign-in and magic links resume the scanner, room or shared puzzle. Email signup requires a display name. Guests can join a room directly.
+2. The browser scales the image and looks for grid lines, blocks, arrows and clue cells in [scan.ts](../src/lib/scan.ts). For arrowwords, [batches.ts](../src/lib/batches.ts) packs clue crops into labeled sheets. Numbered crosswords and unclear layouts use the page.
+3. Before calling the vision provider, the [read endpoint](../src/routes/api/read/+server.ts) sends the session cookie and scan metadata to Convex. [Convex](../convex/http.ts) verifies the account. A [single transaction](../convex/scans.ts) per request records each part once. Parallel sheets share an upload ID, so only the first authorized part counts toward the 20 scans per UTC calendar month. Cancellation and provider errors do not refund a scan. Without a configured provider the player can fill in the clues manually.
+4. [reader.ts](../src/lib/reader.ts) aligns the text with cells and answer directions. [Review](../src/lib/Review.svelte) shows missing clues and questionable readings. The upload ID allows up to eight extra reread sheets or close-ups in the first hour.
+5. [rooms.ts](../convex/rooms.ts) creates a private room. [realtime.ts](../src/lib/realtime.ts) connects each browser to Convex. A player can invite collaborators into the room or share a blank copy from their library.
 
 See the [player guide](guide.md) for input controls, account email, expiration and deletion. The [OCR research notes](../research/ocr/README.md) describe offline comparisons and optional paid runs.
 

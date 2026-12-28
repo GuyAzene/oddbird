@@ -28,6 +28,21 @@ export const answerState = v.object({
 });
 
 export default defineSchema({
+  // One bounded ledger per account. The Worker sends only part numbers and
+  // opaque upload IDs. No image data or OCR output belongs in this table.
+  scanUsage: defineTable({
+    owner: v.string(),
+    scans: v.array(
+      v.object({
+        id: v.string(),
+        started: v.number(),
+        mode: v.union(v.literal("layout"), v.literal("crossword"), v.literal("sheet")),
+        parts: v.number(),
+        seen: v.bytes(),
+        reviews: v.number(),
+      }),
+    ),
+  }).index("by_owner", ["owner"]),
   // A puzzle owns exactly one board and optional photo set. Separating those
   // immutable documents keeps library subscriptions and activity writes small.
   puzzles: defineTable({

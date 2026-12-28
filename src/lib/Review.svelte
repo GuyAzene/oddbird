@@ -36,7 +36,6 @@
   import { contextCrop, sourcesFor } from "./sources";
   import Dialog from "./Dialog.svelte";
   import DisplayName from "./DisplayName.svelte";
-  import SignupPrompt from "./SignupPrompt.svelte";
   import { displayName } from "./displayName";
 
   let {
@@ -45,14 +44,12 @@
     onCancel,
     onUpload,
     onStart,
-    onSignup,
   }: {
     draft: Draft;
     user: string;
     onCancel: () => void;
     onUpload: () => void;
     onStart: (p: Puzzle, player: string) => Promise<void>;
-    onSignup?: (player: string) => void;
   } = $props();
   const initial = untrack(() => draft);
   const base = structuredClone(initial.puzzle);
@@ -297,7 +294,7 @@
       sourceOverride[id] = url;
       closeup = url;
       change({ uncertain: true });
-      const reading = await detail(file);
+      const reading = await detail(file, initial, retryController.signal);
       swap(id, reading.text, reading.uncertain);
     } catch (e) {
       message = (e as Error).message;
@@ -374,11 +371,6 @@
   >
   <DisplayName bind:this={nameField} bind:value={player} disabled={creating} />
 </div>
-{#if onSignup && !creating}
-  <div class="signup">
-    <SignupPrompt scan signup={() => onSignup?.(player)} />
-  </div>
-{/if}
 
 <div class={["review", "on-" + pane]}>
   <section class="readings">
@@ -841,9 +833,6 @@
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
     gap: 12px;
     margin-top: 10px;
-  }
-  .signup {
-    margin-top: 16px;
   }
   .reading,
   .item {

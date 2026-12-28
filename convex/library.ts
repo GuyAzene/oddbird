@@ -8,6 +8,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { userId } from "./identity";
+import { scanSummary, usageFor } from "./scans";
 import { addRoom, byCode, deadline, lookup, migrateRoom, removeCopy } from "./roomData";
 
 async function requireUser(ctx: QueryCtx) {
@@ -115,8 +116,11 @@ export const home = query({
 // Only the first-party auth endpoint supplies the server-verified viewer.
 export const homeForAccount = internalQuery({
   args: { viewer: v.string() },
-  returns: library,
-  handler: (ctx, { viewer }) => homeFor(ctx, viewer),
+  returns: library.extend({ scans: scanSummary }),
+  handler: async (ctx, { viewer }) => {
+    const [home, scans] = await Promise.all([homeFor(ctx, viewer), usageFor(ctx, viewer)]);
+    return { ...home, scans };
+  },
 });
 
 function bookmark(ctx: QueryCtx, roomId: Id<"rooms">, viewer: string) {

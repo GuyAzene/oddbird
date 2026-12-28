@@ -60,12 +60,12 @@ function normalize(ctx: CanvasRenderingContext2D) {
 
 // Slots follow the physical top-to-bottom order of the definitions. Leave a
 // two-arrow cell intact if its divider is unclear, including the outer edges.
-export function cellTiles(
+export function planCellTiles(
   source: HTMLCanvasElement,
   scan: ScanResult,
   cell: number,
-  firstId: number,
-): Tile[] {
+  slots?: ReadonlySet<number>,
+) {
   const box = cellBounds(scan, cell);
   const height = Math.round((width * box.height) / box.width);
   const arrows = scan.arrows?.filter((a) => a.cell === cell).length ?? 0;
@@ -74,22 +74,36 @@ export function cellTiles(
   const canSplit = split > inset + gap && split < height - inset - gap;
   const count = arrows >= 2 && !canSplit ? 2 : 1;
   const margin = count === 2 ? 0 : inset;
-  const ranges = canSplit
+  const halves = canSplit
     ? [
         [margin, split - gap],
         [split + gap, height - margin],
       ]
     : [[margin, height - margin]];
 
+  const ranges = halves
+    .map(([start, end], slot) => ({ start, end, slot }))
+    .filter(({ slot }) => !slots || count > 1 || slots.has(slot));
+  return { cell, box, height, margin, count, ranges };
+}
+
+export function cellTiles(
+  source: HTMLCanvasElement,
+  scan: ScanResult,
+  cell: number,
+  firstId: number,
+  plan = planCellTiles(source, scan, cell),
+): Tile[] {
+  const { box, height, margin, count, ranges } = plan;
   const scaled = canvas(width, height);
   const tiles: Tile[] = [];
   try {
     const ctx = scaled.getContext("2d")!;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(source, box.x, box.y, box.width, box.height, 0, 0, width, height);
-    for (const [slot, [start, end]] of ranges.entries()) {
+    for (const { start, end, slot } of ranges) {
       const crop = canvas(width - margin * 2, end - start);
-      tiles.push({ id: firstId + slot, cell, slot, count, crop });
+      tiles.push({ id: firstId + tiles.length, cell, slot, count, crop });
       const target = crop.getContext("2d")!;
       target.drawImage(scaled, -margin, -start);
       normalize(target);

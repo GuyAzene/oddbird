@@ -2,10 +2,13 @@ import { PUBLIC_CONVEX_SITE_URL } from "$app/env/public";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
 import { puzzleReader } from "../lib/server/ocr";
+import { sessionCookie } from "../lib/server/scanAccess";
+import type { ScanUsage } from "../lib/scanQuota";
 import type { PageServerLoad } from "./$types";
 
 type Home = FunctionReturnType<typeof api.library.home> & {
   user: { id: string; name: string; email: string };
+  scans: ScanUsage;
 };
 
 export const load: PageServerLoad = async ({ request, depends, setHeaders }) => {
@@ -13,10 +16,7 @@ export const load: PageServerLoad = async ({ request, depends, setHeaders }) => 
   setHeaders({ "cache-control": "private, no-store" });
   const readerName = puzzleReader()?.name ?? null;
   // No round trip for guests. Only the session cookie goes to our fixed backend.
-  const cookie = request.headers
-    .get("cookie")
-    ?.split(/;\s*/)
-    .find((part) => /^(?:__Secure-)?better-auth\.session_token=.+/.test(part));
+  const cookie = sessionCookie(request);
   let home: Home | null = null;
   let failed = false;
   if (cookie && PUBLIC_CONVEX_SITE_URL) {

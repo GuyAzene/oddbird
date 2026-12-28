@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { ledgerFor } from "./scans";
 import {
   capacity,
   deadline,
@@ -52,7 +53,7 @@ export const removeAccount = internalMutation({
   returns: v.null(),
   handler: async (ctx, { userId }) => {
     const limit = 100;
-    const [rooms, visits] = await Promise.all([
+    const [rooms, visits, ledger] = await Promise.all([
       ctx.db
         .query("rooms")
         .withIndex("by_holder_activity", (q) => q.eq("holder", userId))
@@ -61,7 +62,9 @@ export const removeAccount = internalMutation({
         .query("joinedRooms")
         .withIndex("by_viewer_and_lastPlayed", (q) => q.eq("viewer", userId))
         .take(limit + 1),
+      ledgerFor(ctx, userId),
     ]);
+    if (ledger) await ctx.db.delete("scanUsage", ledger._id);
     await Promise.all(visits.slice(0, limit).map((row) => ctx.db.delete("joinedRooms", row._id)));
     for (const room of rooms.slice(0, batch)) {
       if (!("puzzleId" in room)) continue;

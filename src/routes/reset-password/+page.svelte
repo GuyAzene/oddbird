@@ -4,8 +4,10 @@
   import { LoaderCircle } from "@lucide/svelte";
   import Brand from "../../lib/Brand.svelte";
   import { auth } from "../../lib/auth";
+  import { authNotice, authReturn } from "../../lib/authReturn";
 
   let token = $state<string>();
+  let returnTo = $state("/");
   let password = $state("");
   let confirm = $state("");
   let busy = $state(false);
@@ -16,8 +18,9 @@
     // fragment and the query returned by Better Auth's reset callback.
     const url = new URL(location.href);
     password = confirm = error = "";
-    token =
-      new URLSearchParams(url.hash.slice(1)).get("token") ?? url.searchParams.get("token") ?? "";
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    returnTo = authReturn(fragment.get("returnTo") ?? url.searchParams.get("returnTo"));
+    token = fragment.get("token") ?? url.searchParams.get("token") ?? "";
     // A shallow navigation would retain the original URL in history.state.
     if (url.hash || url.search) void goto("/reset-password", { replace: true, reset: false });
   }
@@ -36,7 +39,7 @@
     try {
       const result = await auth.resetPassword({ token, newPassword: password });
       if (!result.error) {
-        location.replace("/?login=reset");
+        location.replace(authNotice("reset", returnTo));
       } else if (result.error.code === "INVALID_TOKEN" || result.error.code === "USER_NOT_FOUND") {
         token = "";
         password = confirm = "";
@@ -103,7 +106,7 @@
         This link is invalid or has expired. Choose <strong>Forgot password?</strong> on the sign-in screen
         to get a new one.
       </p>
-      <a class="text" href="/?login=expired">Back to sign in</a>
+      <a class="text" href={authNotice("expired", returnTo)}>Back to sign in</a>
     {/if}
   </div>
 </main>

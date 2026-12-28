@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { assemble, detail, importPuzzle } from "../src/lib/reader";
+import { ScanAccessError, validScanPart } from "../src/lib/scanQuota";
 import { combineReadings } from "../research/ocr/legacy";
 import { dividerRow } from "../src/lib/sheet";
 import { inspect, roomPuzzle } from "../src/lib/proof";
@@ -36,12 +37,64 @@ it("submits even a byte-identical reupload to OCR and uses its new output", asyn
   });
   let count = 0;
   vi.stubGlobal("fetch", fetch);
-  const read = async () =>
-    (await importPuzzle(file, () => {}, new AbortController().signal)).puzzle.clues[0].text;
-  expect(await read()).toBe("Scan 1");
-  expect(await read()).toBe("Scan 2");
+  const read = () => importPuzzle(file, () => {}, new AbortController().signal, "owner");
+  const first = await read();
+  const second = await read();
+  expect(first.puzzle.clues[0].text).toBe("Scan 1");
+  expect(second.puzzle.clues[0].text).toBe("Scan 2");
   expect(fetch).toHaveBeenCalledTimes(2);
+  const calls = fetch.mock.calls.map(([, opts]) => JSON.parse(opts.body as string));
+  expect(calls.every(validScanPart)).toBe(true);
+  expect(calls[0]).toMatchObject({
+    scanId: first.request?.scanId,
+    owner: "owner",
+    mode: "layout",
+    part: 0,
+    parts: 1,
+  });
+  expect(calls[1].scanId).not.toBe(calls[0].scanId);
+  expect(first.puzzle).not.toHaveProperty("request");
 });
+
+it("rejects a signed-out upload before decoding or sending an image", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const result = importPuzzle(new File([], "a.png"), () => {}, new AbortController().signal, "");
+  await expect(result).rejects.toMatchObject({ status: 401 });
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each([401, 409, 429])("never opens a manual draft on scan access error %i", async (status) => {
+  const usage = status === 429 ? { used: 20, limit: 20, resetAt: 1234 } : undefined;
+  vi.stubGlobal("fetch", async () => Response.json({ message: "Unavailable", usage }, { status }));
+  const result = importPuzzle(mockPhoto(), () => {}, new AbortController().signal, "owner");
+  await expect(result).rejects.toBeInstanceOf(ScanAccessError);
+  await expect(result).rejects.toMatchObject({ status, usage });
+});
+
+it.each([200, 502, 429])(
+  "reports billed scan usage and preserves repair on reader status %i",
+  async (status) => {
+    const usage = vi.fn();
+    const headers =
+      status === 429
+        ? undefined
+        : { "x-scans-used": "4", "x-scans-limit": "20", "x-scans-reset": "1000" };
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ message: "Please try again." }, { status, headers }),
+    );
+    const draft = await importPuzzle(
+      mockPhoto(),
+      () => {},
+      new AbortController().signal,
+      "owner",
+      usage,
+    );
+    expect(draft.needsGrid).toBe(true);
+    if (status === 429) expect(usage).not.toHaveBeenCalled();
+    else expect(usage).toHaveBeenCalledWith({ used: 4, limit: 20, resetAt: 1000 });
+  },
+);
 
 const scan: ScanResult = {
   rows: 2,
@@ -92,8 +145,42 @@ it("suggests a check for unresolved hyphens without guessing or blocking play", 
 
 it("retains the reader's uncertainty on a close-up even with no visible space", async () => {
   const clue = { text: "דו-משמעי", uncertain: true };
-  vi.stubGlobal("fetch", async () => Response.json(clue));
-  expect(await detail(mockPhoto())).toEqual(clue);
+  const file = mockPhoto();
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  const signal = new AbortController().signal;
+  const draft = await importPuzzle(file, () => {}, signal, "owner");
+  const fetch = vi.fn(async (_url: string, _options: RequestInit) => Response.json(clue));
+  vi.stubGlobal("fetch", fetch);
+  expect(await detail(file, draft, signal)).toEqual(clue);
+  expect(JSON.parse(fetch.mock.calls[0][1].body as string)).toMatchObject({
+    owner: "owner",
+    scanId: draft.request?.scanId,
+    mode: "detail",
+    review: true,
+    part: 0,
+    parts: 1,
+  });
+});
+
+it("reuses a throttled close-up slot but never one with quota or ambiguous status", async () => {
+  const file = mockPhoto();
+  const signal = new AbortController().signal;
+  vi.stubGlobal("fetch", async () => Response.json({}));
+  const draft = await importPuzzle(file, () => {}, signal, "owner");
+  const parts: number[] = [];
+  const usage = { used: 20, limit: 20, resetAt: 1234 };
+  vi.stubGlobal("fetch", async (_url: string, opts: RequestInit) => {
+    const n = parts.push(JSON.parse(opts.body as string).part);
+    if (n === 1) return Response.json({ message: "Wait a minute" }, { status: 429 });
+    if (n === 2) return Response.json({ message: "Monthly limit", usage }, { status: 429 });
+    if (n === 3) return new Response("", { status: 429 });
+    return Response.json({ text: "A" });
+  });
+  await expect(detail(file, draft, signal)).rejects.toThrow("Wait a minute");
+  await expect(detail(file, draft, signal)).rejects.toMatchObject({ status: 429, usage });
+  await expect(detail(file, draft, signal)).rejects.toThrow("Reading failed");
+  await detail(file, draft, signal);
+  expect(parts).toEqual([0, 0, 1, 2]);
 });
 
 it("reproduces the original two-reader baseline for the research comparison", () => {

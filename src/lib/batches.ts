@@ -1,5 +1,6 @@
-import { cellTiles, tileSheet, type Tile } from "./tiles";
+import { cellTiles, planCellTiles, tileSheet, type Tile } from "./tiles";
 import type { ScanResult } from "./scan";
+import { ScanAccessError } from "./scanQuota";
 
 export type CellReading = {
   id: number;
@@ -23,7 +24,11 @@ const concurrency = 4;
 
 // Build one sheet at a time. Discard pixel buffers before waiting on network
 // requests so large puzzles don't keep every enlarged clue alive on mobile.
-function* sheets(source: HTMLCanvasElement, scan: ScanResult, selected?: Selection) {
+function* sheets(
+  source: HTMLCanvasElement,
+  scan: ScanResult,
+  plans: ReturnType<typeof planCellTiles>[],
+) {
   let nextId = 1;
   let tiles: Tile[] = [];
   function pack() {
@@ -36,15 +41,9 @@ function* sheets(source: HTMLCanvasElement, scan: ScanResult, selected?: Selecti
       tiles = [];
     }
   }
-  for (const cell of scan.clueCells) {
-    const slots = selected?.get(cell);
-    if (selected && !slots) continue;
-    for (const tile of cellTiles(source, scan, cell, nextId)) {
-      if (slots && tile.count === 1 && !slots.has(tile.slot)) {
-        tile.crop.width = tile.crop.height = 1;
-        continue;
-      }
-      tile.id = nextId++;
+  for (const plan of plans) {
+    for (const tile of cellTiles(source, scan, plan.cell, nextId, plan)) {
+      nextId++;
       tiles.push(tile);
       if (tiles.length === batchSize) yield pack();
     }
@@ -55,20 +54,23 @@ function* sheets(source: HTMLCanvasElement, scan: ScanResult, selected?: Selecti
 export async function readClueBatches(
   source: HTMLCanvasElement,
   scan: ScanResult,
-  readSheet: (image: string) => Promise<SheetReading>,
+  readSheet: (image: string, part: number, parts: number) => Promise<SheetReading>,
   status: (text: string) => void,
   signal: AbortSignal,
   selected?: Selection,
 ) {
-  const queue = sheets(source, scan, selected);
+  signal.throwIfAborted();
+  // Decide where dividers really occur before sending the first sheet. Keep
+  // only geometry here so the generator still allocates crops on demand.
+  const plans = scan.clueCells
+    .filter((cell) => !selected || selected.has(cell))
+    .map((cell) => planCellTiles(source, scan, cell, selected?.get(cell)));
+  const queue = sheets(source, scan, plans);
+  const parts = Math.ceil(plans.reduce((sum, plan) => sum + plan.ranges.length, 0) / batchSize);
+  let part = 0;
+  let blocked = false;
   const cells = new Map<number, Required<CellReading>>();
-  const total = selected
-    ? [...selected.values()].reduce((n, slots) => n + slots.size, 0)
-    : scan.clueCells.reduce(
-        (sum, id) =>
-          sum + Math.max(1, Math.min(2, scan.arrows?.filter((a) => a.cell === id).length ?? 0)),
-        0,
-      );
+  const total = plans.reduce((sum, plan) => sum + plan.ranges.length * plan.count, 0);
   let completed = 0;
   let notice = "";
   let rtl = 0,
@@ -97,17 +99,23 @@ export async function readClueBatches(
     }
   }
   async function worker() {
-    while (true) {
+    while (!blocked) {
       signal.throwIfAborted();
       const item = queue.next();
       if (item.done) return;
       const { labels, image } = item.value;
       try {
-        const result = await readSheet(image);
+        const result = await readSheet(image, part++, parts);
+        if (blocked) return;
         signal.throwIfAborted();
         merge(labels, result);
       } catch (e) {
         signal.throwIfAborted();
+        if (e instanceof ScanAccessError) {
+          blocked = true;
+          throw e;
+        }
+        if (blocked) return;
         notice ||= (e as Error).message;
       }
       completed += labels.reduce((sum, t) => sum + t.count, 0);

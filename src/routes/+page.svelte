@@ -16,6 +16,8 @@
   } from "@lucide/svelte";
   import { api } from "../../convex/_generated/api";
   import { auth, accountClient } from "../lib/auth";
+  import { authReturn } from "../lib/authReturn";
+  import { ScanAccessError, scanLimit, type ScanUsage } from "../lib/scanQuota";
   import Account from "../lib/Account.svelte";
   import DisplayName from "../lib/DisplayName.svelte";
   import SignupPrompt from "../lib/SignupPrompt.svelte";
@@ -30,7 +32,6 @@
   import {
     activateProfile,
     activeProfile,
-    remember,
     name,
     saveName,
     getRecent,
@@ -56,6 +57,27 @@
   let localName = $state<string>();
   const user = $derived(localName ?? displayName(account?.name));
   let signupName = $state<string | null>(null);
+  let destination = $state("/");
+  let scans = $derived(data.home?.scans);
+  const remaining = $derived(scanLimit - (scans?.used ?? 0));
+  const resets = $derived(
+    scans
+      ? new Date(scans.resetAt).toLocaleDateString("en", {
+          month: "short",
+          day: "numeric",
+          timeZone: "UTC",
+        })
+      : "",
+  );
+  function updateUsage(next: ScanUsage) {
+    if (scanOwner !== account?.id) return;
+    if (
+      !scans ||
+      next.resetAt > scans.resetAt ||
+      (next.resetAt === scans.resetAt && next.used >= scans.used)
+    )
+      scans = next;
+  }
   let resumeFor: string | undefined;
   let editName = $state(""),
     code = $state(""),
@@ -69,7 +91,7 @@
   let scanOwner: string | undefined;
   let draft = $state.raw<Draft | null>(null);
   let unreadable = $state.raw<HTMLCanvasElement>();
-  let fileInput: HTMLInputElement;
+  let fileInput = $state<HTMLInputElement>();
   let busy = $state(false),
     dragging = $state(false);
   let active: AbortController | undefined;
@@ -77,15 +99,33 @@
   function refreshHome() {
     return invalidate("oddbird:home");
   }
-  function signedIn(id: string) {
+  async function signedIn(id: string) {
+    const path = modal === "join" ? joinDestination() : destination;
+    if (path.startsWith("/room/") || path.startsWith("/share/")) {
+      await goto(path);
+      return;
+    }
+    const join = modal === "join";
     resumeFor = id;
-    void refreshHome();
+    await refreshHome();
+    if (data.failed || account?.id !== id) {
+      location.replace(path);
+      return;
+    }
+    signupName = null;
+    if (join) editName = name(account);
+    else show(path === "/?scan=1" ? "upload" : path === "/?join=1" ? "join" : null);
   }
   onMount(() => {
-    const status = new URL(location.href).searchParams.get("login");
+    const params = new URL(location.href).searchParams;
+    const status = params.get("login");
     if (status === "expired" || status === "reset") {
+      destination = authReturn(params.get("returnTo"));
       loginStatus = status;
       modal = "auth";
+      void goto("/", { replace: true, reset: false });
+    } else if (params.get("scan") === "1" || params.get("join") === "1") {
+      show(params.get("scan") === "1" ? "upload" : "join");
       void goto("/", { replace: true, reset: false });
     }
     const refresh = () => void refreshHome();
@@ -120,16 +160,15 @@
     if (data.failed) return;
     const id = account?.id ?? "";
     if (loadedAccount === id) return;
-    // Keep an in-progress scan or invite only for the account just opened here.
-    // Switching accounts in another tab must still discard private work.
+    // A magic link may open in a second tab. Restore the requested action,
+    // never another account's photo or draft.
     const resume = loadedAccount === "" && id === resumeFor;
-    if (resume && untrack(() => draft)) {
-      scanOwner = id;
-    } else if (loadedAccount !== undefined && !(resume && untrack(() => modal === "join"))) {
+    const resumeScan = untrack(() => modal === "auth" && destination === "/?scan=1" && !!id);
+    if (loadedAccount !== undefined && !(resume && untrack(() => modal === "join"))) {
       active?.abort();
       draft = null;
       unreadable = undefined;
-      modal = null;
+      modal = resumeScan ? "upload" : null;
       signupName = null;
     }
     resumeFor = undefined;
@@ -174,12 +213,19 @@
   function show(next: Modal) {
     if (busy) return;
     active?.abort();
+    // The Worker may already have counted an upload whose response was cancelled.
+    if (modal === "reading" && !next) void refreshHome();
     unreadable = undefined;
     error = "";
     code = "";
     editName = user;
     loginStatus = "";
-    modal = next;
+    destination = next === "upload" ? "/?scan=1" : "/";
+    if (next === "upload" && scans && scans.resetAt <= Date.now()) {
+      scans = undefined;
+      void refreshHome();
+    }
+    modal = next === "upload" && !account ? "auth" : next;
     dragging = false;
   }
   function updateName() {
@@ -207,23 +253,22 @@
     try {
       if (!PUBLIC_CONVEX_URL) throw new Error("Connect to Convex before creating a room.");
       const expected = scanOwner;
-      const fresh = expected ? null : await auth.getSession();
-      if (fresh?.error || expected !== account?.id || fresh?.data?.user)
+      if (!expected || expected !== account?.id)
         throw new Error("Your session changed. Check your connection and try again.");
-      const client = expected ? await accountClient(expected) : undefined;
+      const client = await accountClient(expected);
       const roomCode = await createRoom(PUBLIC_CONVEX_URL, puzzle, client);
       if (expected !== account?.id) return;
       editName = player;
       updateName();
-      if (!expected) remember({ code: roomCode, title: puzzle.title, progress: 0, scanned: true });
       await goto("/room/" + roomCode);
     } finally {
       busy = false;
     }
   }
   async function upload(file?: File) {
-    if (!file) return;
-    scanOwner = account?.id;
+    if (!file || busy) return;
+    if (!account || remaining <= 0) return show("upload");
+    scanOwner = account.id;
     show("reading");
     const op = new AbortController();
     active = op;
@@ -234,6 +279,8 @@
           if (!op.signal.aborted) status = t;
         },
         op.signal,
+        scanOwner,
+        updateUsage,
       );
       if (!op.signal.aborted) {
         draft = data;
@@ -243,6 +290,15 @@
     } catch (e) {
       // Keep a decodable scan available for manual transcription if layout recovery failed.
       if (op.signal.aborted) return;
+      if (e instanceof ScanAccessError) {
+        if (e.usage) updateUsage(e.usage);
+        show("upload");
+        if (e.status === 401) {
+          loginStatus = "session";
+          modal = "auth";
+        } else if (e.status !== 429) error = e.message;
+        return;
+      }
       const original = await photo(file).catch(() => undefined);
       if (!op.signal.aborted) {
         show("upload");
@@ -258,7 +314,7 @@
     show(null);
     window.scrollTo(0, 0);
   }
-  let camera: HTMLInputElement;
+  let camera = $state<HTMLInputElement>();
   function roomCodeFrom(raw: string) {
     return raw
       .trim()
@@ -266,6 +322,10 @@
       .replace(/^.*\/ROOM\//, "")
       .split(/[/?#]/)[0]
       .replace(/[\s-]/g, "");
+  }
+  function joinDestination() {
+    const path = authReturn("/room/" + roomCodeFrom(code));
+    return path === "/" ? "/?join=1" : path;
   }
   function chooseFile(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -328,7 +388,6 @@
         onCancel={() => (draft = null)}
         onUpload={() => show("upload")}
         onStart={start}
-        onSignup={account ? undefined : (player) => (signupName = player)}
       />
     {/key}
   {:else}
@@ -336,13 +395,25 @@
       <button class="choice" onclick={() => show("upload")}>
         <span class="art"><Cover index={1} /></span>
         <span class="info"
-          ><strong>Scan a puzzle</strong><span>Take a photo or upload an image</span></span
+          ><strong>Scan a puzzle</strong><span
+            >{account
+              ? remaining
+                ? `${remaining} of ${scanLimit} scans left this month`
+                : `Scans reset ${resets}`
+              : "Sign in to take or upload a photo"}</span
+          ></span
         >
         <span class="go"><ArrowRight size={24} strokeWidth={2.5} /></span>
       </button>
       <button class="choice" onclick={() => show("join")}>
         <span class="art"><Cover index={2} /></span>
-        <span class="info"><strong>Join a room</strong><span>Use a code or invite link</span></span>
+        <span class="info"
+          ><strong>Join a room</strong><span
+            >{account
+              ? "Use a code or invite link"
+              : "Use a code or link · No account needed"}</span
+          ></span
+        >
         <span class="go"><ArrowRight size={24} strokeWidth={2.5} /></span>
       </button>
     </div>
@@ -395,80 +466,103 @@
   {/if}
 </main>
 
-<input bind:this={fileInput} type="file" accept="image/*" onchange={chooseFile} />
-<input
-  bind:this={camera}
-  type="file"
-  capture="environment"
-  accept="image/*"
-  onchange={chooseFile}
-/>
+{#if account}
+  <input bind:this={fileInput} type="file" accept="image/*" onchange={chooseFile} />
+  <input
+    bind:this={camera}
+    type="file"
+    capture="environment"
+    accept="image/*"
+    onchange={chooseFile}
+  />
+{/if}
 {#if signupName !== null}
-  <Account signup initialName={signupName} close={() => (signupName = null)} {signedIn} />
+  <Account
+    signup
+    initialName={signupName}
+    close={() => (signupName = null)}
+    {signedIn}
+    returnTo={modal === "join" ? joinDestination() : "/"}
+  />
 {:else if modal === "auth" || modal === "password" || modal === "delete"}
   <Account
     close={() => show(null)}
     initialName={user}
     {signedIn}
+    returnTo={destination}
     changePassword={modal === "password"}
     deleteAccount={modal === "delete"}
-    accountEmail={account?.email}
+    accountEmail={modal === "auth" ? undefined : account?.email}
     initialNotice={loginStatus === "reset"
       ? "Password updated. Sign in with your new password."
       : ""}
-    initialError={loginStatus === "expired"
-      ? "This sign-in link expired or was already used. Request a new one."
-      : ""}
+    initialError={loginStatus === "session"
+      ? "Sign in again to continue scanning."
+      : loginStatus === "expired"
+        ? "This sign-in link expired or was already used. Request a new one."
+        : ""}
   />
-{:else if modal === "upload"}
-  <Dialog title="Scan a puzzle" close={() => show(null)}>
+{:else if modal === "upload" && account}
+  <Dialog title={remaining ? "Scan a puzzle" : "Monthly limit reached"} close={() => show(null)}>
     <div class="stack">
-      <p>
-        Fit the whole crossword or arrowword in the frame, including the clues. You can fix the text
-        and grid before you play.
-      </p>
-      <button class="btn camera" onclick={() => camera.click()}
-        ><Camera size={21} />Take a photo</button
-      >
-      <button
-        class={["drop", { dragging }]}
-        onclick={() => fileInput.click()}
-        ondragover={(e) => {
-          e.preventDefault();
-          dragging = true;
-        }}
-        ondragleave={() => (dragging = false)}
-        ondrop={(e) => {
-          e.preventDefault();
-          dragging = false;
-          void upload(e.dataTransfer?.files[0]);
-        }}
-      >
-        <Images size={28} /><strong
-          >Choose a photo <span class="desktop">or drop it here</span></strong
-        >
-        <span>JPEG, PNG or WebP · up to 30 MB</span>
-      </button>
-      <p class="privacy">
-        {#if data.readerName}
-          We send the page or clue images to {data.readerName} to read the puzzle.
-        {:else}
-          Automatic reading is unavailable. You can enter clues by hand.
-        {/if}
-        Your room can see saved images. Crop out anything private.
-      </p>
-      {#if !account && !draft && !unreadable}
-        <p class="privacy">
-          Guest puzzles expire after two days without edits. <button
-            class="text"
-            onclick={() => show("auth")}>Sign in to save and share copies</button
-          >
+      {#if !remaining}
+        <p>
+          You’ve used all {scanLimit} scans. You’ll get {scanLimit} more on
+          <strong>{resets}</strong> at midnight UTC.
         </p>
+        <p>You can still play your puzzles and join friends’ rooms.</p>
+        {#if draft}
+          <button class="btn" onclick={() => show(null)}>Back to your puzzle</button>
+        {:else}
+          <button class="btn" onclick={() => show("join")}
+            >Join a room <ArrowRight size={19} /></button
+          >
+          <button class="text" onclick={() => show(null)}>Back to home</button>
+        {/if}
+      {:else}
+        <div class="allowance">
+          <strong>{remaining} of {scanLimit} scans left</strong>
+          {#if resets}<span>Resets {resets}</span>{/if}
+        </div>
+        <p>
+          Fit the whole puzzle and its clues in the frame. Each photo counts once when reading
+          starts, even if you cancel.
+        </p>
+        <button class="btn camera" onclick={() => camera?.click()}
+          ><Camera size={21} />Take a photo</button
+        >
+        <button
+          class={["drop", { dragging }]}
+          onclick={() => fileInput?.click()}
+          ondragover={(e) => {
+            e.preventDefault();
+            dragging = true;
+          }}
+          ondragleave={() => (dragging = false)}
+          ondrop={(e) => {
+            e.preventDefault();
+            dragging = false;
+            void upload(e.dataTransfer?.files[0]);
+          }}
+        >
+          <Images size={28} /><strong
+            >Choose a photo <span class="desktop">or drop it here</span></strong
+          >
+          <span>JPEG, PNG or WebP · up to 30 MB</span>
+        </button>
+        <p class="privacy">
+          {#if data.readerName}
+            We send the page or clue images to {data.readerName} to read the puzzle.
+          {:else}
+            Automatic reading is unavailable. You can enter clues by hand.
+          {/if}
+          Your room can see saved images. Crop out anything private.
+        </p>
+        {#if error}<div class="error" role="alert">{error}</div>{/if}
+        {#if unreadable}<button class="btn secondary" onclick={transcribe}
+            >Transcribe this photo by hand</button
+          >{/if}
       {/if}
-      {#if error}<div class="error" role="alert">{error}</div>{/if}
-      {#if unreadable}<button class="btn secondary" onclick={transcribe}
-          >Transcribe this photo by hand</button
-        >{/if}
     </div>
   </Dialog>
 {:else if modal === "reading"}
@@ -498,12 +592,11 @@
       <h3>Pass it on</h3>
       <p>
         Invite a friend with your room code or link. Everyone in the room can see and edit the
-        letters live. Signed in when you scanned it? Use the share button in My puzzles to give a
-        friend a blank copy.
+        letters live. Use the share button in My puzzles to give a friend a blank copy.
       </p>
       <p>
-        Guest puzzles expire after two days without edits. Signed-in scans last for 14 days after
-        the latest edit across copies.
+        Join by code without an account. Sign in to scan up to {scanLimit} puzzles each month. A scan
+        stays available for 14 days after the latest edit across copies.
       </p>
       <button class="btn" onclick={() => show(null)}>Got it</button>
     </div>
@@ -553,7 +646,7 @@
       </button>
       {#if modal === "profile" && account}
         <button type="button" class="btn secondary" onclick={() => show("password")}
-          >Change password</button
+          >Set or change password</button
         >
         <div class="spread">
           <button type="button" class="text" disabled={busy} onclick={signOut}>Sign out</button>
@@ -751,6 +844,16 @@
     padding: 25px 8px;
     border-radius: 14px;
     font-size: 15px;
+  }
+  .allowance {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 15px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--clue);
   }
   .drop :global(svg) {
     margin: auto;

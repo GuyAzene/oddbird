@@ -1,6 +1,9 @@
 # Playing Oddbird
 
-Scan or upload a JPEG, PNG or WebP up to 30 MB to start a room, or join with a room code or link. The home screen only shows puzzles you saved and rooms you entered. There is no public puzzle list.
+- **Scan a puzzle** to start a room. Sign in or create an account and the scanner opens automatically. Take a photo or upload a JPEG, PNG or WebP up to 30 MB.
+- **Join a room** with a code or invite link. Guests just need a display name. If you choose to sign in, Oddbird brings you back to the invitation.
+
+The home screen only shows puzzles you saved and rooms you entered. There is no public puzzle list.
 
 Tap a clue or open square to type, tap a crossing again to switch direction, and use Tab or Shift+Tab to move between clues. On phones, tap an answer slot above the keys to jump to that letter. Drag with one finger to pan and pinch the grid to zoom. Phone play starts at 58%. Tap − once for 46%. On desktop, the starting zoom follows the available space beside the clues. Tall puzzles can scroll vertically on short screens to keep letters readable. Tap the percentage to restore automatic sizing. Open the player list to find a friend’s square.
 
@@ -11,6 +14,12 @@ Tap **Mark guess** beside the clue or press **?** while typing. Everyone sees th
 Choose **Save image** in Map at any time to export the entire grid as a PNG. Arrowwords include the definitions shown in Type or Print mode. Numbered crosswords include the grid and clue numbers. The browser creates the image locally without player names or a room code. On supported touch devices, use the system share sheet to save the image.
 
 Grid answers always use the regular Hebrew letters כ, מ, נ, פ and צ. Oddbird converts final forms from the keyboard and clipboard, including in existing rooms. Clues and names keep their original spelling.
+
+## Scan allowance
+
+Each account gets **20 scans per month** across all devices. The allowance resets at midnight UTC on the first day of the month. The home screen shows how many scans remain. You can keep playing and joining rooms even after you reach the limit.
+
+An upload counts once when Oddbird authorizes its first reading, even if you cancel or the reader fails. All the initial sheets count together. For one hour from that first authorization you can request up to **eight additional reads** without using another scan. Each reread sheet or close-up uses one of the eight. Uploading the whole puzzle again starts a new scan.
 
 ## Choosing the OCR provider and model
 
@@ -37,21 +46,21 @@ To switch to OpenRouter, set its key and `OCR_PROVIDER=openrouter`. To switch ba
 
 ## Accounts, sharing and retention
 
-Choose a display name to create or join a room. Oddbird remembers it on this device. Accounts are optional. You can create one while joining or reviewing a scan without losing the code or your corrections.
+Choose a display name when you sign up or join as a guest. Oddbird remembers it on this device. You can sign up with a password or, when account email is enabled, enter your display name and email address to get a magic link. Open the link within 10 minutes to finish creating your account and return to the scanner or invitation.
 
 Players signed in on several devices appear once in the room. Friends see the cursor you moved most recently. Closing that device leaves the other one connected. Guests keep their identity on the same browser while they keep the same name and browser storage. Players with the same name on separate accounts or guest devices remain separate.
 
-Better Auth runs in Convex. SvelteKit proxies `/api/auth` on the same origin for first-party cookies. For signed-in players the Worker reads the session and both lists in one request to Convex, then sends the private home page with `Cache-Control: private, no-store`. Guests skip that request. The Worker also answers a guest’s session check locally when the browser sends no Oddbird auth cookies.
+Better Auth runs in Convex. SvelteKit proxies `/api/auth` on the same origin for first-party cookies. For signed-in players the Worker reads the session, scan allowance and both lists in one request to Convex, then sends the private home page with `Cache-Control: private, no-store`. Guests skip that request. The Worker also answers a guest’s session check locally when the browser sends no Oddbird auth cookies.
 
 - **Invite to room** gives anyone with the six-character code or link access to the same print, letters and live edits. Each cursor move renews presence. An idle visible tab renews every 30 seconds. Hidden tabs pause live updates and disappear from the player list after 45 seconds without a heartbeat. Returning restores the cursor and catches up on edits.
 - **Rooms you joined** shows your 100 most recently visited active rooms hosted by other people across your signed-in devices. Oddbird imports up to six existing shortcuts for that account from each browser. Guests see up to 30 recent rooms in browser local storage. Guest history never transfers to an account. Removing a shortcut leaves the room and its letters intact.
 - **Share puzzle** in My puzzles gives a signed-in friend a blank copy with the original clues and print. Only the original uploader can issue that link. Opening the link shows a preview. Accepting twice returns the same room. My puzzles lists the 500 most recent copies. Signing out clears local account shortcuts.
 - **Remove from library** closes your room. Removing the original also disables new copies. Friends retain existing copies. Removing the last copy deletes the saved board and images.
-- **Account settings** lets you change your password or delete your account. Deletion requires your current password and explicit confirmation. It signs you out, removes your history and closes your rooms under the same rules as removing each copy.
-- Guest uploads expire after 48 hours without a letter change. Signed-in uploads expire after 14 days without a letter change across any copy. Idle cursors and repeat writes do not extend the deadline. Each upload has an expiry job, backed by an hourly sweep that also gives older rooms a one-time 48-hour grace period.
+- **Account settings** lets you change your password or delete your account. Deletion requires your current password and explicit confirmation. If you joined by magic link and have no password, use password recovery to set one first. Deletion signs you out, removes your history and closes your rooms under the same rules as removing each copy.
+- Saved puzzles expire after 14 days without a letter change across any copy. Older guest uploads expire after 48 hours without a letter change. Idle cursors and repeat writes do not extend the deadline. Each upload has an expiry job, backed by an hourly sweep that also gives older rooms a one-time 48-hour grace period.
 
 ### Account email
 
 Set `RESEND_API_KEY` and `EMAIL_FROM` in your Convex deployment settings. Use a Resend sending key and a sender on a verified domain, such as `Oddbird <hello@example.com>`. Keep `SITE_URL` set to the app origin. Reopen the sign-in sheet to see the email options. Password sign-in works without these settings.
 
-**Forgot password?** sends a one-use link valid for 30 minutes. Setting a password confirms the address and revokes existing sessions. **Sign in by email** sends a 10-minute magic link for an existing verified account. On first use with an unverified address it asks you to set a password to confirm ownership first. Both requests give the same response for known and unknown addresses. Delivery runs in a Convex action and the app never stores an email link in its job queue.
+Password recovery sends a one-use link valid for 30 minutes. Setting a password confirms the address and revokes existing sessions. Email sign-in sends a 10-minute magic link for an existing verified account. If your account email is unverified, you’ll get a link to set a password and confirm ownership first. Both requests give the same response for known and unknown addresses. Delivery runs in a Convex action and the app never stores an email link in its job queue.

@@ -617,7 +617,11 @@ it("imports up to six local shortcuts in order without promoting, duplicating or
   expect(result.items).toEqual(existing.items);
   expect(result.joined.slice(0, 2)).toEqual(existing.joined);
   expect(result.joined.map(({ code }) => code)).toEqual([c, d, b, a]);
-  expect(await db.query(internal.library.homeForAccount, { viewer: "friend" })).toEqual(result);
+  const scans = { used: 0, limit: 20, resetAt: Date.UTC(2027, 0, 1) };
+  expect(await db.query(internal.library.homeForAccount, { viewer: "friend" })).toEqual({
+    ...result,
+    scans,
+  });
   await friend.mutation(library.importRecents, { codes: [a, a, b, d, c, c] });
   expect(await friend.query(library.home)).toEqual(result);
   await db.run(async ({ db }) => {
@@ -627,6 +631,7 @@ it("imports up to six local shortcuts in order without promoting, duplicating or
   expect(await db.query(internal.library.homeForAccount, { viewer: "friend" })).toEqual({
     items: [],
     joined: [],
+    scans,
   });
   expect(await friend.query(library.home)).toEqual({ items: [], joined: [] });
 });

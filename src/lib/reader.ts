@@ -2,7 +2,7 @@ import { scanImage, type ScanResult } from "./scan";
 import { readClueBatches, type CellReading } from "./batches";
 import { crossword, directions, step, type Puzzle, type Clue, type Direction } from "./puzzle";
 import { normalizeBlanks } from "./blanks";
-import type { ReadMode } from "./server/vision";
+import { reviewLimit, ScanAccessError, type ScanPart, type ScanUsage } from "./scanQuota";
 
 export type Draft = {
   puzzle: Puzzle;
@@ -11,6 +11,8 @@ export type Draft = {
   notice: string;
   needsGrid?: boolean;
   original?: HTMLCanvasElement;
+  // Kept only while reviewing this upload. Never part of the shared puzzle.
+  request?: { scanId: string; owner: string; nextReview: number; unclaimed?: number[] };
 };
 export async function photo(file: File) {
   if (file.size > 30 * 1024 * 1024) throw new Error("Choose a photo under 30 MB.");
@@ -40,24 +42,92 @@ type Reading = {
   uncertain?: boolean;
 };
 
-async function read(mode: ReadMode, image: string, signal?: AbortSignal): Promise<Reading> {
+async function read(
+  request: ScanPart,
+  image: string,
+  signal: AbortSignal,
+  {
+    onUsage,
+    onUnclaimed,
+  }: {
+    onUsage?: (usage: ScanUsage) => void;
+    onUnclaimed?: () => void;
+  } = {},
+): Promise<Reading> {
   const res = await fetch("/api/read", {
     method: "POST",
     cache: "no-store",
-    body: JSON.stringify({ mode, image }),
+    body: JSON.stringify({ ...request, image }),
     headers: { "Content-Type": "application/json" },
     signal,
   });
-  const value = (await res.json().catch(() => null)) as (Reading & { message?: string }) | null;
-  if (!res.ok || !value)
-    throw new Error(
-      value?.message || "Reading failed. Try a clearer photo or type the missing clues.",
-    );
+  signal.throwIfAborted();
+  if ((res.ok || res.status === 502) && onUsage && res.headers.has("x-scans-used")) {
+    const used = Number(res.headers.get("x-scans-used"));
+    const limit = Number(res.headers.get("x-scans-limit"));
+    const resetAt = Number(res.headers.get("x-scans-reset"));
+    if (
+      Number.isInteger(used) &&
+      used >= 0 &&
+      Number.isInteger(limit) &&
+      limit > 0 &&
+      Number.isSafeInteger(resetAt) &&
+      resetAt > 0
+    )
+      onUsage({ used, limit, resetAt });
+  }
+  const value = (await res.json().catch(() => null)) as
+    | (Reading & { message?: string; usage?: ScanUsage })
+    | null;
+  if (!res.ok || !value) {
+    const message =
+      value?.message || "Reading failed. Try a clearer photo or type the missing clues.";
+    // Only explicit pre-claim rejections can release a slot. A lost response,
+    // expired/duplicate part or provider failure may already have consumed it.
+    if (
+      value?.message &&
+      !value.usage &&
+      !res.headers.has("x-scans-used") &&
+      [400, 401, 403, 413, 429].includes(res.status)
+    )
+      onUnclaimed?.();
+    if (res.status === 401 || res.status === 409 || (res.status === 429 && value?.usage))
+      throw new ScanAccessError(res.status, message, value?.usage);
+    throw new Error(message);
+  }
   return value;
 }
 
-export async function detail(file: File) {
-  const result = await read("detail", (await photo(file)).toDataURL("image/jpeg", 0.92));
+function readReview(
+  draft: Draft,
+  mode: "sheet" | "detail",
+  image: string,
+  signal: AbortSignal,
+  remaining = 1,
+) {
+  const request = draft.request;
+  if (!request) throw new ScanAccessError(409, "No active scan. Enter this clue by hand.");
+  const available = reviewLimit - request.nextReview + (request.unclaimed?.length ?? 0);
+  if (remaining > available)
+    throw new ScanAccessError(
+      409,
+      !available
+        ? "You’ve used all the rereads for this scan. Enter the remaining clues by hand."
+        : "There aren’t enough rereads left for all these clues. Try a close-up of one clue.",
+    );
+  const { owner, scanId } = request;
+  // Each in-flight sheet needs a distinct number, even if its siblings finish
+  // out of order. Return only the specific number the server declined.
+  const part = request.unclaimed?.shift() ?? request.nextReview++;
+  return read({ owner, scanId, mode, review: true, part, parts: 1 }, image, signal, {
+    onUnclaimed: () => (request.unclaimed ??= []).push(part),
+  });
+}
+
+export async function detail(file: File, draft: Draft, signal: AbortSignal) {
+  const image = (await photo(file)).toDataURL("image/jpeg", 0.92);
+  signal.throwIfAborted();
+  const result = await readReview(draft, "detail", image, signal);
   const clue = readClue(result.text, result.uncertain);
   if (!clue.text) throw new Error("Please try a closer photo of just this clue or type it in.");
   return clue;
@@ -197,28 +267,37 @@ export async function importPuzzle(
   file: File,
   status: (text: string) => void,
   signal: AbortSignal,
+  owner: string,
+  onUsage?: (usage: ScanUsage) => void,
 ): Promise<Draft> {
+  if (!owner) throw new ScanAccessError(401, "Sign in to scan a puzzle.");
   status("Finding grid lines and arrows…");
   const source = await photo(file);
   signal.throwIfAborted();
   const image = source.toDataURL("image/jpeg", 0.9);
   const scan = scanImage(source.getContext("2d")!.getImageData(0, 0, source.width, source.height));
+  const upload = { scanId: crypto.randomUUID(), owner };
+  const request = { ...upload, nextReview: 0 };
+  function initial(mode: "layout" | "crossword" | "sheet", jpeg: string, part = 0, parts = 1) {
+    return read({ ...upload, mode, part, parts }, jpeg, signal, { onUsage });
+  }
   if (!scan || scan.rows > 40 || scan.cols > 40) {
     status("Looking for the puzzle in the photo…");
     let result: Puzzle | undefined | null;
     let failure = "";
     try {
-      result = fromLayout(await read("layout", image, signal));
+      result = fromLayout(await initial("layout", image));
     } catch (e) {
-      if (signal.aborted) throw e;
+      if (signal.aborted || e instanceof ScanAccessError) throw e;
       failure = (e as Error).message;
     }
     signal.throwIfAborted();
     if (!result) {
-      return manualDraft(source, failure, image);
+      return { ...manualDraft(source, failure, image), request };
     }
     return {
       puzzle: result,
+      request,
       image,
       original: source,
       scan: null,
@@ -240,7 +319,7 @@ export async function importPuzzle(
       const result = await readClueBatches(
         source,
         scan,
-        (jpeg) => read("sheet", jpeg, signal),
+        (jpeg, part, parts) => initial("sheet", jpeg, part, parts),
         status,
         signal,
       );
@@ -248,14 +327,15 @@ export async function importPuzzle(
       notice = result.notice || notice;
     } else {
       status("Reading numbered clues…");
-      reading = await read("crossword", image, signal);
+      reading = await initial("crossword", image);
     }
   } catch (e) {
     signal.throwIfAborted();
+    if (e instanceof ScanAccessError) throw e;
     notice = (e as Error).message;
   }
   signal.throwIfAborted();
-  return { puzzle: assemble(scan, reading, kind), scan, image, notice, original: source };
+  return { puzzle: assemble(scan, reading, kind), scan, image, notice, original: source, request };
 }
 
 // Retry only the original printed slots chosen in review. The caller only
@@ -276,7 +356,7 @@ export async function rereadClues(draft: Draft, ids: number[], signal: AbortSign
   const { reading, notice } = await readClueBatches(
     original,
     scan,
-    (jpeg) => read("sheet", jpeg, signal),
+    (jpeg, part, parts) => readReview(draft, "sheet", jpeg, signal, parts - part),
     () => {},
     signal,
     selected,

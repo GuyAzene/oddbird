@@ -1,20 +1,16 @@
 <script lang="ts">
-  import { ArrowRight, CopyPlus, MonitorSmartphone } from "@lucide/svelte";
+  import { ArrowRight, MonitorSmartphone } from "@lucide/svelte";
 
-  let { scan = false, signup }: { scan?: boolean; signup: () => void } = $props();
+  let { signup }: { signup: () => void } = $props();
 </script>
 
 <button type="button" onclick={signup}>
   <span class="stamp">
-    {#if scan}<CopyPlus size={20} />{:else}<MonitorSmartphone size={21} />{/if}
+    <MonitorSmartphone size={21} />
   </span>
   <span>
-    {#if scan}
-      Keep this scan for 14 days after the last edit and share blank copies with friends.
-    {:else}
-      Pick up this room on any device.
-    {/if}
-    <strong>Create an account <ArrowRight size={16} /></strong>
+    Pick up this room on any device.
+    <strong>Sign up or sign in <ArrowRight size={16} /></strong>
   </span>
 </button>
 

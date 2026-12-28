@@ -9,6 +9,8 @@ import type { DataModel } from "./_generated/dataModel";
 import { env } from "./_generated/server";
 import authConfig from "./auth.config";
 import { mailConfigured, sendAccountEmail } from "./mail";
+import { authReturn } from "../src/lib/authReturn";
+import { displayName, nameError } from "../src/lib/displayName";
 
 const authFunctions: AuthFunctions = internal.auth;
 export const authComponent = createClient<DataModel>(components.betterAuth, {
@@ -36,6 +38,18 @@ export function createAuth(ctx: GenericCtx<DataModel>, delivering = false) {
     trustedOrigins: local ? [env.SITE_URL, "http://localhost:5173"] : [env.SITE_URL],
     secret: env.BETTER_AUTH_SECRET,
     database: authComponent.adapter(ctx),
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            // A login link may outlive the account that requested it. Without
+            // a signup name it must never recreate a deleted account.
+            const name = displayName(user.name);
+            return name ? { data: { ...user, name } } : false;
+          },
+        },
+      },
+    },
     user: { deleteUser: { enabled: true } },
     verification: { storeIdentifier: "hashed" },
     emailAndPassword: {
@@ -44,10 +58,13 @@ export function createAuth(ctx: GenericCtx<DataModel>, delivering = false) {
       maxPasswordLength: 128,
       resetPasswordTokenExpiresIn: 1800,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ user, token }) => {
+      sendResetPassword: async ({ user, token, url: callback }) => {
         const url = new URL("/reset-password", env.SITE_URL);
-        url.hash = new URLSearchParams({ token }).toString();
-        await sendAccountEmail(user.email, url.href, false);
+        const params = new URLSearchParams({ token });
+        const returnTo = authReturn(new URL(callback).searchParams.get("callbackURL"));
+        if (returnTo !== "/") params.set("returnTo", returnTo);
+        url.hash = params.toString();
+        await sendAccountEmail(user.email, url.href, "reset");
       },
       onPasswordReset: async ({ user }) => {
         if (!user.emailVerified)
@@ -75,12 +92,15 @@ export function createAuth(ctx: GenericCtx<DataModel>, delivering = false) {
           !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
         )
           throw new APIError("BAD_REQUEST", { message: "Enter a valid email address." });
-        const path = request.body?.callbackURL;
-        const returnTo =
-          typeof path === "string" && /^\/share\/[a-f0-9]{64}$/.test(path) ? path : "/";
+        const supplied = signIn ? request.body?.name : undefined;
+        const name = typeof supplied === "string" ? displayName(supplied) : "";
+        if (supplied !== undefined && !name)
+          throw new APIError("BAD_REQUEST", { message: nameError });
+        const returnTo = authReturn(signIn ? request.body?.callbackURL : request.body?.redirectTo);
         await requireActionCtx(ctx).scheduler.runAfter(0, internal.account.deliver, {
           email: email.toLowerCase(),
           signIn,
+          ...(name ? { name } : {}),
           returnTo,
         });
         return request.json({ status: true });
@@ -100,10 +120,10 @@ export function createAuth(ctx: GenericCtx<DataModel>, delivering = false) {
     advanced: { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } },
     plugins: [
       magicLink({
-        disableSignUp: true,
         storeToken: "hashed",
         expiresIn: 600,
-        sendMagicLink: ({ email, url }) => sendAccountEmail(email, url, true),
+        sendMagicLink: ({ email, url, metadata }) =>
+          sendAccountEmail(email, url, metadata?.signup ? "signup" : "login"),
       }),
       convex({ authConfig, jwt: { expirationSeconds: 90, definePayload: () => ({}) } }),
     ],

@@ -6,7 +6,8 @@ Turn a newspaper crossword or arrowword into a private puzzle room. Take a photo
 
 ![Two players filling in Pocket Arrows. The active word is coral and a tentative clue is marked in gold.](docs/room.png)
 
-- **Bring your own puzzle.** Start from a photo or join a room by code. There’s no public puzzle catalog.
+- **Scan a puzzle.** Sign in to upload a photo. Each account gets [20 scans per calendar month](docs/guide.md#scan-allowance).
+- **Join as a guest.** Open an invite link or enter a room code and choose a display name. There’s no public puzzle catalog.
 - **Play in either direction.** Hebrew and English clues, right-to-left grids, bent arrows and split clue cells are supported.
 - **Mark a guess.** Press `?` to flag a whole word. A crossing keeps its own status. There’s no answer key or automatic grading.
 - **Keep a copy.** Save the grid as a PNG, or sign in to give a friend a blank copy without revealing your answers.
@@ -36,11 +37,11 @@ Once the app is running, run `vp run demo`. Open the printed link in two browser
 
 ### Optional services
 
-| Feature                             | Configuration                                                                                                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Automatic transcription             | Set `ANTHROPIC_API_KEY` in the ignored `.env.local`. For OpenRouter, set `OCR_PROVIDER=openrouter` and `OPENROUTER_API_KEY`. Restart the dev server.          |
-| Model selection                     | Override `ANTHROPIC_MODEL` or `OPENROUTER_MODEL`. See [.env.example](.env.example) and the [reader guide](docs/guide.md#choosing-the-ocr-provider-and-model). |
-| Password recovery and email sign-in | Configure `RESEND_API_KEY` and `EMAIL_FROM` in Convex. Password sign-in works without email delivery.                                                         |
+| Feature                           | Configuration                                                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Automatic transcription           | Set `ANTHROPIC_API_KEY` in the ignored `.env.local`. For OpenRouter, set `OCR_PROVIDER=openrouter` and `OPENROUTER_API_KEY`. Restart the dev server.          |
+| Model selection                   | Override `ANTHROPIC_MODEL` or `OPENROUTER_MODEL`. See [.env.example](.env.example) and the [reader guide](docs/guide.md#choosing-the-ocr-provider-and-model). |
+| Password recovery and magic links | Configure `RESEND_API_KEY` and `EMAIL_FROM` in Convex to enable email signup, sign-in and recovery. Password sign-in works without email delivery.            |
 
 With OCR enabled, the Worker sends the page or cropped clues to the selected provider. Each scan or reread can incur charges. Crop away personal details. Anyone with a room link or code can see the puzzle and edit its answers. See [sharing and retention](docs/guide.md#accounts-sharing-and-retention).
 

@@ -4,6 +4,8 @@ import adapter from "@sveltejs/adapter-cloudflare";
 
 export default defineConfig({
   plugins: process.env.VITEST ? [] : [sveltekit({ adapter: adapter({ remoteBindings: false }) })],
+  // Use the local backend's guest seeding rules for in-memory room fixtures.
+  test: { env: { CONVEX_CLOUD_URL: "http://127.0.0.1:3210" } },
   fmt: {
     svelte: true,
     ignorePatterns: [

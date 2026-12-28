@@ -3,7 +3,9 @@
   import { PUBLIC_CONVEX_URL } from "$app/env/public";
   import { ConvexHttpClient } from "convex/browser";
   import { api } from "../../convex/_generated/api";
-  import { LoaderCircle, Mail } from "@lucide/svelte";
+  import { KeyRound, LoaderCircle, Mail, MailCheck } from "@lucide/svelte";
+  import { authNotice, authReturn } from "./authReturn";
+  import { scanLimit } from "./scanQuota";
   import { auth } from "./auth";
   import { activateProfile } from "./profile";
   import { displayName, nameError } from "./displayName";
@@ -20,6 +22,7 @@
     signup = false,
     initialName = "",
     signedIn,
+    returnTo,
   }: {
     close: () => void;
     changePassword?: boolean;
@@ -29,12 +32,18 @@
     initialNotice?: string;
     signup?: boolean;
     initialName?: string;
-    signedIn?: (id: string) => void;
+    returnTo?: string;
+    signedIn?: (id: string) => void | Promise<void>;
   } = $props();
-  type Step = "login" | "signup" | "forgot" | "link";
+  type Step = "login" | "signup" | "forgot";
   const formId = $props.id();
   let step = $state<Step>(untrack(() => (signup ? "signup" : "login")));
-  let email = $state("");
+  const destination = $derived(
+    authReturn(returnTo ?? (typeof location === "undefined" ? "/" : location.pathname)),
+  );
+  const scanning = $derived(destination === "/?scan=1");
+  let link = $state(false);
+  let email = $state(untrack(() => accountEmail ?? ""));
   let password = $state("");
   let current = $state("");
   let display = $state(untrack(() => displayName(initialName)));
@@ -43,21 +52,33 @@
   let busy = $state(false);
   let error = $state<string>();
   let done = $state(false);
-  const mode = $derived(deleteAccount ? "delete" : changePassword ? "change" : step);
-  const emailOnly = $derived(mode === "forgot" || mode === "link");
+  const mode = $derived(
+    step === "forgot" ? step : deleteAccount ? "delete" : changePassword ? "change" : step,
+  );
+  const signing = $derived(mode === "login" || mode === "signup");
+  const emailOnly = $derived(mode === "forgot" || (signing && link));
   const newPassword = $derived(mode === "signup" || mode === "change");
   const titles = {
     login: "Sign in",
     signup: "Create account",
     change: "Change password",
     forgot: "Forgot password?",
-    link: "Sign in by email",
     delete: "Delete account",
   };
-  const title = $derived(done && emailOnly ? "Check your inbox" : titles[mode]);
+  const title = $derived(
+    done && emailOnly
+      ? "Check your inbox"
+      : signing && scanning
+        ? mode === "signup"
+          ? "Sign up to scan"
+          : "Sign in to scan"
+        : mode === "forgot" && accountEmail
+          ? "Set a password"
+          : titles[mode],
+  );
 
   onMount(() => {
-    if ((mode !== "login" && mode !== "signup") || !PUBLIC_CONVEX_URL) return;
+    if (!PUBLIC_CONVEX_URL) return;
     // The password form works independently of email delivery.
     void new ConvexHttpClient(PUBLIC_CONVEX_URL)
       .query(api.account.emailEnabled, {})
@@ -66,7 +87,10 @@
   });
 
   function switchTo(next: Step) {
+    if (step === next && !done) return;
     step = next;
+    current = "";
+    confirmed = false;
     error = "";
     password = "";
     done = false;
@@ -74,6 +98,14 @@
 
   async function request() {
     const credentials = { email: email.trim(), password };
+    if (signing && link) {
+      return auth.signIn.magicLink({
+        email: credentials.email,
+        ...(mode === "signup" ? { name: display.trim() } : {}),
+        callbackURL: destination,
+        errorCallbackURL: authNotice("expired", destination),
+      });
+    }
     switch (mode) {
       case "change":
         return auth.changePassword({
@@ -86,17 +118,8 @@
       case "forgot":
         return auth.requestPasswordReset({
           email: credentials.email,
-          redirectTo: "/reset-password",
+          redirectTo: destination,
         });
-      case "link": {
-        // Preserve a private puzzle invitation without forwarding arbitrary URLs or parameters.
-        const path = location.pathname;
-        return auth.signIn.magicLink({
-          email: credentials.email,
-          callbackURL: /^\/share\/[a-f0-9]{64}$/.test(path) ? path : "/",
-          errorCallbackURL: "/?login=expired",
-        });
-      }
       case "signup":
         return auth.signUp.email({ ...credentials, name: display.trim() });
       case "login":
@@ -114,12 +137,12 @@
     busy = true;
     error = "";
     try {
-      if (mode === "delete") {
-        if (!confirmed || !password) return;
+      if (mode === "delete" || mode === "change") {
+        if (mode === "delete" && (!confirmed || !password)) return;
         const expected = accountEmail;
         const session = await auth.getSession();
         if (!expected || session.data?.user.email !== expected) {
-          error = "Your session changed. Sign in again before deleting this account.";
+          error = "Your session changed. Sign in again before updating this account.";
           return;
         }
       }
@@ -138,8 +161,8 @@
         done = true;
         current = password = "";
       } else {
-        close();
-        if (result.data && "user" in result.data) signedIn?.(result.data.user.id);
+        if (signedIn && result.data && "user" in result.data) await signedIn(result.data.user.id);
+        else close();
       }
     } catch {
       error = "Couldn’t reach Oddbird. Check your connection and try again.";
@@ -158,17 +181,31 @@
   {#if done}
     <div class="stack">
       {#if emailOnly}
+        <div class="stamp"><MailCheck size={26} /></div>
         <p role="status">
-          If <strong><bdi>{email.trim()}</bdi></strong> is registered, you’ll get an email with
-          instructions to {mode === "forgot" ? "reset your password" : "sign in"}.
+          {#if mode === "signup"}
+            Follow the link we sent to <strong><bdi>{email.trim()}</bdi></strong> to finish signing up.
+          {:else}
+            If <strong><bdi>{email.trim()}</bdi></strong> has an account, you’ll receive a link to
+            {mode === "forgot" ? "set your password" : "sign in"}.
+          {/if}
         </p>
-        {#if mode === "link"}
-          <p>
-            If you haven’t verified this address yet, the link will ask you to set a password first.
+        <p>
+          {mode === "forgot" ? "Reset links last 30 minutes." : "Magic links last 10 minutes."}
+          {#if scanning}After sign-in, you can choose your photo.{/if}
+        </p>
+        {#if mode !== "forgot"}
+          <p class="hint">
+            If your email needs verification, you’ll get a link to set a password first.
           </p>
         {/if}
         <button class="btn" onclick={close}>Done</button>
-        <button class="text" onclick={() => switchTo(step)}>Try another email</button>
+        <button class="text" onclick={() => switchTo(step)}>Didn’t get a link? Try again</button>
+        {#if mode === "login"}
+          <button class="text" onclick={() => switchTo("signup")}
+            >New to Oddbird? Create an account</button
+          >
+        {/if}
       {:else}
         <p role="status">Password changed. Other devices have been signed out.</p>
         <button class="btn" onclick={close}>Done</button>
@@ -181,6 +218,7 @@
           >Current password<input
             type="password"
             required
+            disabled={busy}
             autocomplete="current-password"
             bind:value={current}
           /></label
@@ -191,16 +229,39 @@
           your puzzle links and history. Friends keep their own copies. Rooms you joined stay open.
         </p>
       {:else}
+        {#if signing}
+          <div class="tabs" role="group" aria-label="Account options">
+            <button
+              type="button"
+              disabled={busy}
+              aria-pressed={mode === "login"}
+              onclick={() => switchTo("login")}>Sign in</button
+            >
+            <button
+              type="button"
+              disabled={busy}
+              aria-pressed={mode === "signup"}
+              onclick={() => switchTo("signup")}>Create account</button
+            >
+          </div>
+        {/if}
         {#if mode === "forgot"}
-          <p>Enter your account email to get a password reset link.</p>
-        {:else if mode === "link"}
-          <p>Enter the email you used to create your account. We’ll send you a one-time link.</p>
+          <p>
+            We’ll email you a link to set a password.{#if scanning}
+              You can pick your photo after signing in.{/if}
+          </p>
         {:else if initialError && error === undefined}
           <p class="error" role="alert">{initialError}</p>
         {:else if initialNotice && error === undefined}
           <p class="notice" role="status">{initialNotice}</p>
         {:else}
-          <p class="intro">Find your rooms on any device and share blank copies of your scans.</p>
+          <p class="intro">
+            {#if scanning}{scanLimit} scans a month. Pick your photo next.
+            {:else if destination.startsWith("/share/")}Save a blank copy of this puzzle to play in
+              your own room.
+            {:else if destination.startsWith("/room/")}Return to this room on any device.
+            {:else}Find your rooms on any device and share blank copies of your scans.{/if}
+          </p>
         {/if}
         {#if mode === "signup"}
           <DisplayName bind:value={display} focus={!display} disabled={busy} />
@@ -210,6 +271,7 @@
             data-focus
             type="email"
             autocomplete="email"
+            readonly={mode === "forgot" && !!accountEmail}
             autocapitalize="none"
             required
             disabled={busy}
@@ -217,7 +279,13 @@
           /></label
         >
       {/if}
-      {#if !emailOnly}
+      {#if emailOnly && signing}
+        <p class="hint">
+          {mode === "signup"
+            ? "We’ll email you a one-time link to create your account."
+            : "We’ll send a one-time link to your account email."}
+        </p>
+      {:else if !emailOnly}
         <div>
           <div class="spread">
             <label for={formId + "-password"}>
@@ -240,6 +308,7 @@
             type="password"
             autocomplete={newPassword ? "new-password" : "current-password"}
             required
+            disabled={busy}
             minlength={newPassword ? 10 : 1}
             maxlength="128"
             bind:value={password}
@@ -270,27 +339,36 @@
             (mode === "signup" && !displayName(display))}
           >{#if busy}<LoaderCircle class="spin" size={19} />{/if}{mode === "forgot"
             ? "Send reset link"
-            : mode === "link"
-              ? "Send sign-in link"
-              : title}</button
+            : signing && link
+              ? mode === "signup"
+                ? "Send sign-up link"
+                : "Send sign-in link"
+              : scanning && mode === "login"
+                ? "Sign in & continue"
+                : titles[mode]}</button
         >
+        {#if signing && emailEnabled}
+          <button
+            class="text"
+            disabled={busy}
+            onclick={() => {
+              link = !link;
+              error = "";
+            }}
+          >
+            {#if link}<KeyRound size={17} />Use a password{:else}<Mail size={17} />Use a magic link{/if}
+          </button>
+        {:else if mode === "forgot"}
+          <button class="text" disabled={busy} onclick={() => switchTo("login")}>
+            {accountEmail ? "Back" : "Back to sign in"}
+          </button>
+        {:else if !signing && emailEnabled}
+          <button class="text" disabled={busy} onclick={() => switchTo("forgot")}
+            >Set a password by email</button
+          >
+        {/if}
         {#if mode === "delete"}
           <button class="text" disabled={busy} onclick={close}>Cancel</button>
-        {:else if mode === "login"}
-          <div class="alternatives">
-            {#if emailEnabled}
-              <button class="text" disabled={busy} onclick={() => switchTo("link")}
-                ><Mail size={16} />Use a sign-in link</button
-              >
-            {/if}
-            <button class="text" disabled={busy} onclick={() => switchTo("signup")}
-              >Create account</button
-            >
-          </div>
-        {:else if mode !== "change"}
-          <button class="text" disabled={busy} onclick={() => switchTo("login")}>
-            {mode === "signup" ? "Already registered? Sign in" : "Back to sign in"}
-          </button>
         {/if}
       </div>
     {/if}
@@ -302,12 +380,40 @@
     display: grid;
     gap: 10px;
   }
-  .alternatives {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-around;
-    gap: 0 8px;
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    background: var(--wash);
+    padding: 4px;
+    border-radius: 14px;
+  }
+  .tabs button {
+    min-height: 40px;
+    font-weight: 750;
+    font-size: 16px;
+    color: var(--muted);
+    border: 1.5px solid transparent;
+    border-radius: 10px;
+  }
+  .tabs button[aria-pressed="true"] {
+    background: var(--white);
+    color: var(--ink);
+    border-color: var(--ink);
+    box-shadow: 0 2px var(--ink);
+  }
+  .hint {
     font-size: 15px;
+    color: var(--muted);
+  }
+  .stamp {
+    width: 50px;
+    height: 50px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--mint);
+    border: 2px solid var(--ink);
+    transform: rotate(-8deg);
   }
   .forgot {
     min-height: 30px;

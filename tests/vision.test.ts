@@ -3,6 +3,7 @@ import { recognizeWithOpenRouter, type ReadMode } from "../src/lib/server/vision
 import { POST } from "../src/routes/api/read/+server";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
+vi.mock("$app/env/public", () => ({ PUBLIC_CONVEX_SITE_URL: "https://app.convex.site" }));
 const privateEnv = vi.hoisted(() => ({
   OCR_PROVIDER: "",
   ANTHROPIC_API_KEY: "",
@@ -20,7 +21,12 @@ beforeEach(() => {
   privateEnv.ANTHROPIC_MODEL = "";
   privateEnv.OPENROUTER_API_KEY = "test-only";
   privateEnv.OPENROUTER_MODEL = "";
-  vi.stubGlobal("fetch", provider.mockReset());
+  provider.mockReset();
+  vi.stubGlobal("fetch", (url: string, options?: RequestInit) =>
+    url === "https://app.convex.site/account/scan"
+      ? Promise.resolve(Response.json({ used: 1, limit: 20, resetAt: Date.UTC(2030, 0, 1) }))
+      : provider(url, options),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -52,10 +58,15 @@ type ReadEvent = Parameters<typeof POST>[0];
 
 function submit(mode: ReadMode, providerOverride = "openrouter") {
   const url = new URL("https://oddbird.example/api/read");
-  // Simulate a previous client and an attempted caller-supplied model override.
+  // Extra client fields must never override the server's model or provider.
   const body = JSON.stringify({
     mode,
     image,
+    owner: "reader",
+    scanId: crypto.randomUUID(),
+    part: 0,
+    parts: 1,
+    review: mode === "detail",
     second: true,
     provider: providerOverride,
     model: "other/model",
@@ -64,6 +75,7 @@ function submit(mode: ReadMode, providerOverride = "openrouter") {
     method: "POST",
     headers: {
       origin: url.origin,
+      cookie: "__Secure-better-auth.session_token=example",
       "content-type": "application/json",
       "content-length": String(body.length),
     },
