@@ -1,0 +1,1928 @@
+{
+  "date": "2026-12-27",
+  "completedRequests": 87,
+  "completedCostUsd": 0.52017621,
+  "failed": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "page": "phone",
+      "mode": "tiles",
+      "error": "No parsed cells in batch 3. Partial costs unavailable."
+    }
+  ],
+  "runs": {
+    "glimmer-phone": {
+      "page": "phone",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "meta/muse-glimmer-1.5",
+          "ms": 2850,
+          "cost": 0.002325,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "meta/muse-glimmer-1.5",
+          "ms": 2990,
+          "cost": 0.002346,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "meta/muse-glimmer-1.5",
+          "ms": 3815,
+          "cost": 0.002376,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "meta/muse-glimmer-1.5",
+          "ms": 6677,
+          "cost": 0.002197,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 6861,
+      "cost": 0.009244,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 80,
+        "typographyEquivalent": 82,
+        "edits": 32,
+        "chars": 1663,
+        "cerPercent": 1.92,
+        "blankExact": 5,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 10, 13, 32, 38, 40, 46, 58, 59, 62, 81, 85, 88, 91, 93, 96],
+        "content": [5, 10, 32, 38, 40, 46, 58, 59, 62, 81, 85, 88, 93, 96],
+        "review": [32, 34, 38, 40, 81, 85, 96],
+        "silent": [5, 10, 13, 46, 58, 59, 62, 88, 91, 93],
+        "silentContent": [5, 10, 46, 58, 59, 62, 88, 93]
+      }
+    },
+    "glm-phone": {
+      "page": "phone",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "z-ai/glm-5.3-flash",
+          "ms": 4302,
+          "cost": 0.001053375,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "z-ai/glm-5.3-flash",
+          "ms": 8427,
+          "cost": 0.00129252,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "z-ai/glm-5.3-flash",
+          "ms": 9581,
+          "cost": 0.0006404,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "z-ai/glm-5.3-flash",
+          "ms": 16295,
+          "cost": 0.00101278,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 16473,
+      "cost": 0.0039991,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 27,
+        "typographyEquivalent": 28,
+        "edits": 187,
+        "chars": 1663,
+        "cerPercent": 11.24,
+        "blankExact": 2,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [
+          1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17, 18, 20, 21, 23, 24, 25, 26, 27, 28, 32,
+          33, 34, 38, 39, 41, 43, 44, 45, 46, 48, 49, 50, 51, 53, 55, 57, 58, 59, 61, 63, 64, 67,
+          69, 70, 71, 73, 75, 77, 78, 79, 80, 81, 82, 83, 84, 86, 87, 88, 89, 90, 91, 92, 93, 95, 96
+        ],
+        "content": [
+          1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 18, 20, 21, 23, 24, 25, 26, 27, 28, 32, 33,
+          34, 38, 39, 41, 43, 44, 45, 46, 48, 49, 50, 51, 53, 55, 57, 58, 59, 61, 63, 64, 67, 69,
+          70, 71, 73, 75, 77, 78, 79, 80, 81, 82, 83, 84, 86, 87, 88, 89, 90, 91, 92, 93, 95, 96
+        ],
+        "review": [
+          1, 2, 5, 6, 8, 11, 12, 13, 14, 15, 18, 20, 21, 24, 27, 34, 43, 46, 48, 50, 51, 53, 55, 58,
+          61, 63, 64, 67, 68, 69, 70, 72, 76, 77, 78, 80, 82, 83, 87, 88, 89, 90, 92, 93, 95, 96
+        ],
+        "silent": [
+          3, 7, 10, 17, 23, 25, 26, 28, 32, 33, 38, 39, 41, 44, 45, 49, 57, 59, 71, 73, 75, 79, 81,
+          84, 86, 91
+        ],
+        "silentContent": [
+          3, 7, 10, 23, 25, 26, 28, 32, 33, 38, 39, 41, 44, 45, 49, 57, 59, 71, 73, 75, 79, 81, 84,
+          86, 91
+        ]
+      }
+    },
+    "haiku-compact192-phone": {
+      "page": "phone",
+      "mode": "compact",
+      "width": 192,
+      "batch": 24,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 8621,
+          "cost": 0.0008739,
+          "inputs": 2389,
+          "outputs": 1270,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 6268,
+          "cost": 0.0006966,
+          "inputs": 2331,
+          "outputs": 927,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 6372,
+          "cost": 0.000707,
+          "inputs": 2360,
+          "outputs": 942,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 9337,
+          "cost": 0.0009202,
+          "inputs": 2447,
+          "outputs": 1351,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 9492,
+      "cost": 0.0031977,
+      "result": {
+        "total": 96,
+        "exact": 92,
+        "typographyEquivalent": 93,
+        "edits": 4,
+        "chars": 1663,
+        "cerPercent": 0.24,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 13, 32, 83],
+        "content": [5, 32, 83],
+        "review": [5, 21, 32, 46, 48, 50, 57, 62, 65, 68, 91, 96],
+        "silent": [13, 83],
+        "silentContent": [83]
+      }
+    },
+    "haiku-compact192-screen": {
+      "page": "screen",
+      "mode": "compact",
+      "width": 192,
+      "batch": 24,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 6420,
+          "cost": 0.0010099,
+          "inputs": 2389,
+          "outputs": 1542,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 7527,
+          "cost": 0.0009746,
+          "inputs": 2331,
+          "outputs": 1483,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 4900,
+          "cost": 0.0004504,
+          "inputs": 2389,
+          "outputs": 423,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 7140,
+          "cost": 0.0008216,
+          "inputs": 2476,
+          "outputs": 1148,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 7675,
+      "cost": 0.0032565,
+      "result": {
+        "total": 96,
+        "exact": 94,
+        "typographyEquivalent": 94,
+        "edits": 7,
+        "chars": 1663,
+        "cerPercent": 0.42,
+        "blankExact": 7,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 38],
+        "content": [5, 38],
+        "review": [],
+        "silent": [5, 38],
+        "silentContent": [5, 38]
+      }
+    },
+    "haiku-phone-sheet": {
+      "page": "phone",
+      "mode": "sheet",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 16505,
+          "cost": 0.002842,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 16647,
+      "cost": 0.002842,
+      "result": {
+        "total": 96,
+        "exact": 92,
+        "typographyEquivalent": 92,
+        "edits": 4,
+        "chars": 1663,
+        "cerPercent": 0.24,
+        "blankExact": 7,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [21, 58, 81, 85],
+        "content": [21, 58, 81, 85],
+        "review": [91, 92, 96],
+        "silent": [21, 58, 81, 85],
+        "silentContent": [21, 58, 81, 85]
+      }
+    },
+    "haiku-phone": {
+      "page": "phone",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 6077,
+          "cost": 0.0007625,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 6212,
+          "cost": 0.0007528,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 6230,
+          "cost": 0.0007788,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 6268,
+          "cost": 0.0007349,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 6462,
+      "cost": 0.003029,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 87,
+        "typographyEquivalent": 89,
+        "edits": 20,
+        "chars": 1663,
+        "cerPercent": 1.2,
+        "blankExact": 6,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 13, 17, 21, 38, 58, 64, 81, 96],
+        "content": [5, 21, 38, 58, 64, 81, 96],
+        "review": [5, 11, 12, 21, 64, 96],
+        "silent": [13, 17, 38, 58, 81],
+        "silentContent": [38, 58, 81]
+      }
+    },
+    "haiku-screen-sheet": {
+      "page": "screen",
+      "mode": "sheet",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 9127,
+          "cost": 0.001817,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 9265,
+      "cost": 0.001817,
+      "result": {
+        "total": 96,
+        "exact": 92,
+        "typographyEquivalent": 93,
+        "edits": 4,
+        "chars": 1663,
+        "cerPercent": 0.24,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [9, 13, 85, 92],
+        "content": [9, 85, 92],
+        "review": [],
+        "silent": [9, 13, 85, 92],
+        "silentContent": [9, 85, 92]
+      }
+    },
+    "haiku-screen": {
+      "page": "screen",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 4225,
+          "cost": 0.0007667,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 5156,
+          "cost": 0.0007617,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 5263,
+          "cost": 0.000783,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-haiku-5.5",
+          "ms": 7949,
+          "cost": 0.0007396,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 8134,
+      "cost": 0.003051,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 94,
+        "typographyEquivalent": 94,
+        "edits": 2,
+        "chars": 1663,
+        "cerPercent": 0.12,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 52],
+        "content": [5, 52],
+        "review": [11, 12],
+        "silent": [5, 52],
+        "silentContent": [5, 52]
+      }
+    },
+    "kimi-phone": {
+      "page": "phone",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "moonshotai/kimi-k3.2-flash",
+          "ms": 8331,
+          "cost": 0.0012276,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "moonshotai/kimi-k3.2-flash",
+          "ms": 8881,
+          "cost": 0.0013212,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "moonshotai/kimi-k3.2-flash",
+          "ms": 9107,
+          "cost": 0.0013524,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "moonshotai/kimi-k3.2-flash",
+          "ms": 10659,
+          "cost": 0.001728,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 10889,
+      "cost": 0.0056292,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 78,
+        "typographyEquivalent": 79,
+        "edits": 36,
+        "chars": 1663,
+        "cerPercent": 2.16,
+        "blankExact": 1,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [1, 5, 8, 10, 13, 17, 21, 38, 50, 56, 58, 61, 63, 67, 77, 81, 83, 84],
+        "content": [1, 5, 8, 10, 13, 21, 38, 50, 56, 58, 61, 63, 67, 77, 81, 83, 84],
+        "review": [56, 96],
+        "silent": [1, 5, 8, 10, 13, 17, 21, 38, 50, 58, 61, 63, 67, 77, 81, 83, 84],
+        "silentContent": [1, 5, 8, 10, 13, 21, 38, 50, 58, 61, 63, 67, 77, 81, 83, 84]
+      }
+    },
+    "luna-phone": {
+      "page": "phone",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6-luna",
+          "ms": 10522,
+          "cost": 0.0009788,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6-luna",
+          "ms": 10844,
+          "cost": 0.000981425,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6-luna",
+          "ms": 11599,
+          "cost": 0.001007175,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6-luna",
+          "ms": 16015,
+          "cost": 0.001085175,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 16210,
+      "cost": 0.0040526,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 61,
+        "typographyEquivalent": 63,
+        "edits": 84,
+        "chars": 1663,
+        "cerPercent": 5.05,
+        "blankExact": 5,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [
+          1, 5, 9, 10, 12, 13, 17, 20, 21, 25, 26, 28, 30, 34, 37, 38, 40, 46, 48, 50, 52, 64, 66,
+          67, 68, 69, 73, 76, 80, 82, 84, 85, 91, 92, 96
+        ],
+        "content": [
+          1, 5, 9, 10, 12, 20, 21, 25, 26, 28, 30, 34, 37, 38, 40, 46, 48, 50, 52, 64, 66, 67, 68,
+          69, 73, 76, 80, 82, 84, 85, 91, 92, 96
+        ],
+        "review": [1, 5, 9, 10, 13, 26, 34, 35, 37, 38, 46, 50, 52, 58, 64, 67, 76, 96],
+        "silent": [12, 17, 20, 21, 25, 28, 30, 40, 48, 66, 68, 69, 73, 80, 82, 84, 85, 91, 92],
+        "silentContent": [12, 20, 21, 25, 28, 30, 40, 48, 66, 68, 69, 73, 80, 82, 84, 85, 91, 92]
+      }
+    },
+    "luna-screen": {
+      "page": "screen",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6-luna",
+          "ms": 8711,
+          "cost": 0.000886175,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6-luna",
+          "ms": 9497,
+          "cost": 0.000974425,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6-luna",
+          "ms": 10335,
+          "cost": 0.0009743,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6-luna",
+          "ms": 11726,
+          "cost": 0.0011083,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 11931,
+      "cost": 0.0039432,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 67,
+        "typographyEquivalent": 69,
+        "edits": 61,
+        "chars": 1663,
+        "cerPercent": 3.67,
+        "blankExact": 5,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [
+          5, 9, 10, 12, 13, 17, 21, 26, 30, 32, 34, 37, 43, 45, 50, 51, 55, 58, 66, 67, 68, 73, 76,
+          79, 80, 82, 84, 90, 91
+        ],
+        "content": [
+          5, 9, 10, 12, 21, 26, 30, 32, 34, 37, 43, 45, 50, 51, 55, 58, 66, 67, 68, 73, 76, 79, 80,
+          82, 84, 90, 91
+        ],
+        "review": [
+          9, 10, 12, 14, 19, 20, 35, 37, 38, 45, 46, 48, 49, 50, 51, 55, 58, 67, 76, 79, 83, 85, 91
+        ],
+        "silent": [5, 13, 17, 21, 26, 30, 32, 34, 43, 66, 68, 73, 80, 82, 84, 90],
+        "silentContent": [5, 21, 26, 30, 32, 34, 43, 66, 68, 73, 80, 82, 84, 90]
+      }
+    },
+    "mini-phone": {
+      "page": "phone",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "minimax/minimax-m3.1-flash",
+          "ms": 3770,
+          "cost": 0.00082797,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "minimax/minimax-m3.1-flash",
+          "ms": 4415,
+          "cost": 0.00085947,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "minimax/minimax-m3.1-flash",
+          "ms": 12331,
+          "cost": 0.0016584,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "minimax/minimax-m3.1-flash",
+          "ms": 19280,
+          "cost": 0.00267537,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 19469,
+      "cost": 0.0060212,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 23,
+        "typographyEquivalent": 24,
+        "edits": 240,
+        "chars": 1663,
+        "cerPercent": 14.43,
+        "blankExact": 3,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [
+          1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 17, 19, 20, 21, 25, 26, 27, 28, 29, 30, 31,
+          32, 34, 35, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 55, 57, 58, 61,
+          63, 64, 67, 68, 70, 73, 74, 75, 76, 78, 79, 80, 81, 82, 83, 85, 86, 87, 88, 89, 90, 91,
+          92, 93, 94, 95, 96
+        ],
+        "content": [
+          1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 19, 20, 21, 25, 26, 27, 28, 29, 30, 31, 32,
+          34, 35, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 55, 57, 58, 61, 63,
+          64, 67, 68, 70, 73, 74, 75, 76, 78, 79, 80, 81, 82, 83, 85, 86, 87, 88, 89, 90, 91, 92,
+          93, 94, 95, 96
+        ],
+        "review": [25, 26, 27, 28, 29, 30, 31, 32, 34, 35, 38, 39, 44, 46, 48, 76, 87, 96],
+        "silent": [
+          1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 17, 19, 20, 21, 37, 40, 41, 42, 45, 47, 49,
+          50, 51, 52, 55, 57, 58, 61, 63, 64, 67, 68, 70, 73, 74, 75, 78, 79, 80, 81, 82, 83, 85,
+          86, 88, 89, 90, 91, 92, 93, 94, 95
+        ],
+        "silentContent": [
+          1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 19, 20, 21, 37, 40, 41, 42, 45, 47, 49, 50,
+          51, 52, 55, 57, 58, 61, 63, 64, 67, 68, 70, 73, 74, 75, 78, 79, 80, 81, 82, 83, 85, 86,
+          88, 89, 90, 91, 92, 93, 94, 95
+        ]
+      }
+    },
+    "mistral-phone": {
+      "page": "phone",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "mistralai/mistral-5-flash",
+          "ms": 14549,
+          "cost": 0.00104412,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "mistralai/mistral-5-flash",
+          "ms": 18897,
+          "cost": 0.00116667,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "mistralai/mistral-5-flash",
+          "ms": 20652,
+          "cost": 0.001434795,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "mistralai/mistral-5-flash",
+          "ms": 41596,
+          "cost": 0.002334045,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 41769,
+      "cost": 0.0059796,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 81,
+        "typographyEquivalent": 81,
+        "edits": 33,
+        "chars": 1663,
+        "cerPercent": 1.98,
+        "blankExact": 6,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [1, 2, 5, 10, 17, 34, 38, 46, 48, 50, 51, 73, 77, 83, 92],
+        "content": [1, 2, 5, 10, 17, 34, 38, 46, 48, 50, 51, 73, 77, 83, 92],
+        "review": [17, 34, 48, 96],
+        "silent": [1, 2, 5, 10, 38, 46, 50, 51, 73, 77, 83, 92],
+        "silentContent": [1, 2, 5, 10, 38, 46, 50, 51, 73, 77, 83, 92]
+      }
+    },
+    "qwen-phone": {
+      "page": "phone",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 1,
+          "model": "qwen/qwen4-35b-a3b",
+          "ms": 6350,
+          "cost": 0.00038295,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "ltr"
+        },
+        {
+          "countMismatches": 0,
+          "model": "qwen/qwen4-35b-a3b",
+          "ms": 15858,
+          "cost": 0.00043191,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "qwen/qwen4-35b-a3b",
+          "ms": 17429,
+          "cost": 0.00045729,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "qwen/qwen4-35b-a3b",
+          "ms": 21730,
+          "cost": 0.00339822,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 21893,
+      "cost": 0.0046704,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 86,
+        "typographyEquivalent": 86,
+        "edits": 26,
+        "chars": 1663,
+        "cerPercent": 1.56,
+        "blankExact": 5,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [1, 5, 8, 14, 38, 58, 70, 71, 81, 96],
+        "content": [1, 5, 8, 14, 38, 58, 70, 71, 81, 96],
+        "review": [
+          49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70,
+          71, 72
+        ],
+        "silent": [1, 5, 8, 14, 38, 81, 96],
+        "silentContent": [1, 5, 8, 14, 38, 81, 96]
+      }
+    },
+    "sonnet-compact192-phone": {
+      "page": "phone",
+      "mode": "compact",
+      "width": 192,
+      "batch": 24,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 6021,
+          "cost": 0.012202,
+          "inputs": 2506,
+          "outputs": 719,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 3939,
+          "cost": 0.008946,
+          "inputs": 2448,
+          "outputs": 405,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4017,
+          "cost": 0.009194,
+          "inputs": 2477,
+          "outputs": 424,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4126,
+          "cost": 0.009468,
+          "inputs": 2564,
+          "outputs": 434,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 6092,
+      "cost": 0.03981,
+      "result": {
+        "total": 96,
+        "exact": 95,
+        "typographyEquivalent": 95,
+        "edits": 1,
+        "chars": 1663,
+        "cerPercent": 0.06,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [21],
+        "content": [21],
+        "review": [21, 58, 91],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-compact192-screen": {
+      "page": "screen",
+      "mode": "compact",
+      "width": 192,
+      "batch": 24,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4084,
+          "cost": 0.009382,
+          "inputs": 2506,
+          "outputs": 437,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 3959,
+          "cost": 0.008946,
+          "inputs": 2448,
+          "outputs": 405,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4169,
+          "cost": 0.009242,
+          "inputs": 2506,
+          "outputs": 423,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 3892,
+          "cost": 0.009516,
+          "inputs": 2593,
+          "outputs": 433,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 4310,
+      "cost": 0.037086,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-compact288-english": {
+      "page": "english",
+      "mode": "compact",
+      "width": 288,
+      "batch": 24,
+      "geometry": { "ok": true, "rows": 7, "cols": 7, "cells": 14, "arrows": 16, "confidence": 1 },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 2941,
+          "cost": 0.007594,
+          "inputs": 2962,
+          "outputs": 167,
+          "ids": 16,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "ltr"
+        }
+      ],
+      "ms": 2967,
+      "cost": 0.007594,
+      "result": {
+        "total": 16,
+        "exact": 16,
+        "typographyEquivalent": 16,
+        "edits": 0,
+        "chars": 159,
+        "cerPercent": 0,
+        "blankExact": 4,
+        "blanks": 4,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-compact288-phone": {
+      "page": "phone",
+      "mode": "compact",
+      "width": 288,
+      "batch": 24,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4678,
+          "cost": 0.01188,
+          "inputs": 3750,
+          "outputs": 438,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4185,
+          "cost": 0.011298,
+          "inputs": 3624,
+          "outputs": 405,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 3991,
+          "cost": 0.011646,
+          "inputs": 3708,
+          "outputs": 423,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4341,
+          "cost": 0.012176,
+          "inputs": 3918,
+          "outputs": 434,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 4786,
+      "cost": 0.047,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [21, 96],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-compact288-phone2": {
+      "page": "phone",
+      "mode": "compact",
+      "width": 288,
+      "batch": 24,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4570,
+          "cost": 0.01188,
+          "inputs": 3750,
+          "outputs": 438,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 3944,
+          "cost": 0.011298,
+          "inputs": 3624,
+          "outputs": 405,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4632,
+          "cost": 0.011646,
+          "inputs": 3708,
+          "outputs": 423,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4492,
+          "cost": 0.012176,
+          "inputs": 3918,
+          "outputs": 434,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 4826,
+      "cost": 0.047,
+      "result": {
+        "total": 96,
+        "exact": 95,
+        "typographyEquivalent": 95,
+        "edits": 1,
+        "chars": 1663,
+        "cerPercent": 0.06,
+        "blankExact": 7,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [58],
+        "content": [58],
+        "review": [21, 96],
+        "silent": [58],
+        "silentContent": [58]
+      }
+    },
+    "sonnet-compact288-screen": {
+      "page": "screen",
+      "mode": "compact",
+      "width": 288,
+      "batch": 24,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4318,
+          "cost": 0.011954,
+          "inputs": 3792,
+          "outputs": 437,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4082,
+          "cost": 0.011382,
+          "inputs": 3666,
+          "outputs": 405,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4411,
+          "cost": 0.011814,
+          "inputs": 3792,
+          "outputs": 423,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 3840,
+          "cost": 0.01225,
+          "inputs": 3960,
+          "outputs": 433,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 4611,
+      "cost": 0.0474,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-compact288-screen2": {
+      "page": "screen",
+      "mode": "compact",
+      "width": 288,
+      "batch": 24,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 5018,
+          "cost": 0.011954,
+          "inputs": 3792,
+          "outputs": 437,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4119,
+          "cost": 0.011382,
+          "inputs": 3666,
+          "outputs": 405,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4050,
+          "cost": 0.011814,
+          "inputs": 3792,
+          "outputs": 423,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4433,
+          "cost": 0.01225,
+          "inputs": 3960,
+          "outputs": 433,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "countMismatches": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 5122,
+      "cost": 0.0474,
+      "result": {
+        "total": 96,
+        "exact": 94,
+        "typographyEquivalent": 96,
+        "edits": 2,
+        "chars": 1663,
+        "cerPercent": 0.12,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [9, 21],
+        "content": [],
+        "review": [],
+        "silent": [9, 21],
+        "silentContent": []
+      }
+    },
+    "sonnet-english-sheet": {
+      "page": "english",
+      "mode": "sheet",
+      "limit": 2200,
+      "geometry": { "ok": true, "rows": 7, "cols": 7, "cells": 14, "arrows": 16, "confidence": 1 },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 3896,
+          "cost": 0.008054,
+          "ids": 14,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "ltr"
+        }
+      ],
+      "ms": 3966,
+      "cost": 0.008054,
+      "result": {
+        "total": 16,
+        "exact": 16,
+        "typographyEquivalent": 16,
+        "edits": 0,
+        "chars": 159,
+        "cerPercent": 0,
+        "blankExact": 4,
+        "blanks": 4,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-phone-sheet2": {
+      "page": "phone",
+      "mode": "sheet",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 15226,
+          "cost": 0.036464,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 15371,
+      "cost": 0.036464,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [96],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-screen-sheet": {
+      "page": "screen",
+      "mode": "sheet",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 19662,
+          "cost": 0.042324,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 19785,
+      "cost": 0.042324,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-screen-sheet2": {
+      "page": "screen",
+      "mode": "sheet",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 21216,
+          "cost": 0.045174,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 21352,
+      "cost": 0.045174,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [10, 11],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "terra-phone": {
+      "page": "phone",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6.1-terra",
+          "ms": 7865,
+          "cost": 0.00621675,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6.1-terra",
+          "ms": 8222,
+          "cost": 0.006413,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6.1-terra",
+          "ms": 9594,
+          "cost": 0.00712425,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6.1-terra",
+          "ms": 9683,
+          "cost": 0.00711675,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 9877,
+      "cost": 0.0268707,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 90,
+        "typographyEquivalent": 93,
+        "edits": 6,
+        "chars": 1663,
+        "cerPercent": 0.36,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 17, 21, 50, 67, 91],
+        "content": [5, 50, 67],
+        "review": [35, 67, 73, 91, 92, 96],
+        "silent": [5, 17, 21, 50],
+        "silentContent": [5, 50]
+      }
+    },
+    "terra-screen": {
+      "page": "screen",
+      "mode": "tiles",
+      "limit": 2200,
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6.1-terra",
+          "ms": 8509,
+          "cost": 0.00652675,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6.1-terra",
+          "ms": 8768,
+          "cost": 0.00667425,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6.1-terra",
+          "ms": 8883,
+          "cost": 0.006743,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "countMismatches": 0,
+          "model": "openai/gpt-6.1-terra",
+          "ms": 10190,
+          "cost": 0.007323,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 10379,
+      "cost": 0.027267,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 92,
+        "typographyEquivalent": 93,
+        "edits": 4,
+        "chars": 1663,
+        "cerPercent": 0.24,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 17, 64, 67],
+        "content": [5, 64, 67],
+        "review": [35, 49, 50, 67],
+        "silent": [5, 17, 64],
+        "silentContent": [5, 64]
+      }
+    }
+  }
+}

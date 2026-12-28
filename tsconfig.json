@@ -1,0 +1,15 @@
+{
+  "extends": "$app/tsconfig",
+  "include": ["src", "tests", "*.ts", ".cloudflare/types/**/*.d.ts"],
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "moduleResolution": "bundler",
+    "types": ["node", "$app/types"]
+  }
+}

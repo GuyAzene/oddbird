@@ -1,0 +1,57 @@
+# Playing Oddbird
+
+Scan or upload a JPEG, PNG or WebP up to 30 MB to start a room, or join with a room code or link. The home screen only shows puzzles you saved and rooms you entered. There is no public puzzle list.
+
+Tap a clue or open square to type, tap a crossing again to switch direction, and use Tab or Shift+Tab to move between clues. On phones, tap an answer slot above the keys to jump to that letter. Drag with one finger to pan and pinch the grid to zoom. Phone play starts at 58%. Tap − once for 46%. On desktop, the starting zoom follows the available space beside the clues. Tall puzzles can scroll vertically on short screens to keep letters readable. Tap the percentage to restore automatic sizing. Open the player list to find a friend’s square.
+
+Tap **Mark guess** beside the clue or press **?** while typing. Everyone sees the tentative clue in gold on the grid, or a direction tag beside the number in a crossword. The letters stay unchanged. At a crossing, the toolbar shows the other word’s direction and number, with a yellow **?** if it’s a guess. Tap it to switch words on the same square. Tap **Tentative** or press **?** again to clear just the selected word’s flag. The **Open** filter includes unfinished and tentative words. **Tentative** shows just the guesses.
+
+**Map** shows the whole puzzle without cursors or selection highlights. The gold clue tags stay visible. Pinch to inspect it, choose **Fit** to see the entire grid again, or tap a square to resume play. When all squares are filled and no guesses remain, **View & save** also opens Map.
+
+Choose **Save image** in Map at any time to export the entire grid as a PNG. Arrowwords include the definitions shown in Type or Print mode. Numbered crosswords include the grid and clue numbers. The browser creates the image locally without player names or a room code. On supported touch devices, use the system share sheet to save the image.
+
+Grid answers always use the regular Hebrew letters כ, מ, נ, פ and צ. Oddbird converts final forms from the keyboard and clipboard, including in existing rooms. Clues and names keep their original spelling.
+
+## Choosing the OCR provider and model
+
+Oddbird sends each scan directly to Anthropic by default. Only `ANTHROPIC_API_KEY` is needed. The server chooses one provider for every OCR mode. It never retries through the other provider, even if both keys exist. If the selected key is missing or the provider name is invalid, players can still enter clues by hand.
+
+| `OCR_PROVIDER`       | Key                  | Optional model override | Default model                 |
+| -------------------- | -------------------- | ----------------------- | ----------------------------- |
+| `anthropic` or unset | `ANTHROPIC_API_KEY`  | `ANTHROPIC_MODEL`       | `claude-sonnet-5-6`           |
+| `openrouter`         | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL`      | `anthropic/claude-sonnet-5.6` |
+
+Choose a model that accepts images and structured JSON output. Set these private variables in `.env.local` and restart `vp dev` for local use. For production, open the **oddbird** Worker in Cloudflare, add or edit a **Secret** under **Settings → Variables and Secrets**, then select **Deploy**. Worker secrets survive GitHub deployments.
+
+To switch to OpenRouter, set its key and `OCR_PROVIDER=openrouter`. To switch back, set `OCR_PROVIDER=anthropic` or remove the provider override. Keep API keys out of source control and public variables.
+
+## Reading a puzzle
+
+- The browser detects line positions in strips to cope with page curvature. It estimates grid dimensions, clue cells, blocks, directions and the first letter of each answer. Physical indices always start at the upper left, including for Hebrew. A bent arrow stores its first letter separately from its answer direction.
+- The Worker uses the selected model for all OCR. For arrowwords the browser separates the printed definitions, adjusts the contrast of each crop and packs 24 labeled crops per sheet. If a divider is unclear, the whole cell goes on the sheet with a request for both definitions. Up to four sheets are read at once. A 96-clue page normally takes four requests. A numbered crossword uses one full image. If grid detection fails, one request tries to recover the layout. Each close-up uses one request. Each request can incur a charge when a key is configured.
+- For Hebrew clues, the reader uses the printed line ends and the surrounding words to identify a word split across two lines. It rejoins the word, keeps genuine hyphens and maqaf marks, and flags doubtful cases for optional review. This happens during the same scan. Existing rooms and hand edits keep their original text.
+- The browser matches results to physical clue cells and arrow positions using the labels. If a request fails, the other sheets stay available. Missing, duplicate or ambiguous labels stay open for repair. Tap **Create room** as soon as the grid is playable. The Clues tab shows optional suggestions beside the original print. Tap **Reread** to request another look at missing or flagged clues, using the same upload. This is optional and can cost extra. It fills empty clues and offers conflicting readings as choices. Tap a clue to edit, try a close-up or change the arrow. A missing definition, broken arrow or uncovered cell needs a correction before play. The Grid tab lets you fix dimensions and cell types.
+- Each upload is processed independently. The server does not look up a puzzle by its file size or fingerprint. The browser and Worker request uncached readings and the API returns `Cache-Control: private, no-store`. Room history and shared play persist independently of scanning. Repeated underscores representing one fill-in line display as a continuous rule. Two distinct blanks remain separate.
+- General OCR can miss a letter, punctuation or an entire clue cell. Even an unflagged reading can be wrong. Tap the print thumbnail next to the active arrowword clue to enlarge the original. Compare the grid with the original page, especially when the page is cropped or angled. The editor supports rectangular grids up to 40 × 40 and up to two definitions per arrowword square.
+- Uploaded arrowwords normally keep a JPEG of each clue cell alongside editable text. Use the type or image icon in a room to switch views. For numbered crosswords or an unmatched grid, a scaled page is retained instead. Images are capped to fit the room storage budget. Very low-resolution or oversized sets can fall back to text only. Crop out unrelated content before upload.
+
+## Accounts, sharing and retention
+
+Choose a display name to create or join a room. Oddbird remembers it on this device. Accounts are optional. You can create one while joining or reviewing a scan without losing the code or your corrections.
+
+Players signed in on several devices appear once in the room. Friends see the cursor you moved most recently. Closing that device leaves the other one connected. Guests keep their identity on the same browser while they keep the same name and browser storage. Players with the same name on separate accounts or guest devices remain separate.
+
+Better Auth runs in Convex. SvelteKit proxies `/api/auth` on the same origin for first-party cookies. For signed-in players the Worker reads the session and both lists in one request to Convex, then sends the private home page with `Cache-Control: private, no-store`. Guests skip that request. The Worker also answers a guest’s session check locally when the browser sends no Oddbird auth cookies.
+
+- **Invite to room** gives anyone with the six-character code or link access to the same print, letters and live edits. Each cursor move renews presence. An idle visible tab renews every 20 seconds. Hidden tabs stop renewing and disappear from the player list after 45 seconds without a heartbeat. Returning restores the cursor.
+- **Rooms you joined** shows your 100 most recently visited active rooms hosted by other people across your signed-in devices. Oddbird imports up to six existing shortcuts for that account from each browser. Guests see up to 30 recent rooms in browser local storage. Guest history never transfers to an account. Removing a shortcut leaves the room and its letters intact.
+- **Share puzzle** in My puzzles gives a signed-in friend a blank copy with the original clues and print. Only the original uploader can issue that link. Opening the link shows a preview. Accepting twice returns the same room. My puzzles lists the 500 most recent copies. Signing out clears local account shortcuts.
+- **Remove from library** closes your room. Removing the original also disables new copies. Friends retain existing copies. Removing the last copy deletes the saved board and images.
+- **Account settings** lets you change your password or delete your account. Deletion requires your current password and explicit confirmation. It signs you out, removes your history and closes your rooms under the same rules as removing each copy.
+- Guest uploads expire after 48 hours without a letter change. Signed-in uploads expire after 14 days without a letter change across any copy. Idle cursors and repeat writes do not extend the deadline. Each upload has an expiry job, backed by an hourly sweep that also gives older rooms a one-time 48-hour grace period.
+
+### Account email
+
+Set `RESEND_API_KEY` and `EMAIL_FROM` in your Convex deployment settings. Use a Resend sending key and a sender on a verified domain, such as `Oddbird <hello@example.com>`. Keep `SITE_URL` set to the app origin. Reopen the sign-in sheet to see the email options. Password sign-in works without these settings.
+
+**Forgot password?** sends a one-use link valid for 30 minutes. Setting a password confirms the address and revokes existing sessions. **Sign in by email** sends a 10-minute magic link for an existing verified account. On first use with an unverified address it asks you to set a password to confirm ownership first. Both requests give the same response for known and unknown addresses. Delivery runs in a Convex action and the app never stores an email link in its job queue.

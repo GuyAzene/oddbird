@@ -1,0 +1,48 @@
+{
+  "name": "oddbird",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Play scanned crosswords and arrowwords together in private, realtime rooms.",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "backend": "vp exec convex dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "check": "vp exec svelte-kit sync && vp check && vp exec svelte-check --tsconfig ./tsconfig.json",
+    "ci": "vp exec cf workers types && vp run check && vp exec tsc --project convex/tsconfig.json --noEmit && vp test run && vp run deploy:check",
+    "test": "vp test run",
+    "deploy": "vp build && vp exec cf deploy --prebuilt",
+    "prepare": "vp exec svelte-kit sync",
+    "start": "CONVEX_AGENT_MODE=anonymous vp exec convex dev --start \"vp dev --host 127.0.0.1 --port 5173 --strictPort\"",
+    "setup:local": "vp exec node scripts/setup-local.mjs",
+    "demo": "vp exec node scripts/demo.mjs",
+    "deploy:check": "vp build && vp exec cf deploy --prebuilt --dry-run",
+    "deploy:production": "bash scripts/deploy-production.sh"
+  },
+  "dependencies": {
+    "@convex-dev/better-auth": "0.13.1",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
+    "@fontsource-variable/heebo": "^6.0.0",
+    "@fontsource-variable/karla": "^5.3.1",
+    "@lucide/svelte": "^1.96.0",
+    "better-auth": "1.7.32",
+    "convex": "^1.52.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@sveltejs/adapter-cloudflare": "^10.1.0",
+    "@sveltejs/kit": "^3.7.0",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/node": "^22.20.8",
+    "cf": "^1.4.0",
+    "convex-test": "^0.0.76",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^6.0.3",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "packageManager": "pnpm@12.31.0"
+}

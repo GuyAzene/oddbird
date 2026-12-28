@@ -1,0 +1,2185 @@
+{
+  "date": "2026-12-27",
+  "requests": 66,
+  "reportedCostUsd": 0.9867335,
+  "runs": {
+    "carbon-english": {
+      "limit": 2200,
+      "page": "english",
+      "mode": "tiles",
+      "geometry": { "ok": true, "rows": 7, "cols": 7, "cells": 14, "arrows": 16, "confidence": 1 },
+      "requests": [
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 7809,
+          "cost": 0.012296,
+          "ids": 16,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "ltr"
+        }
+      ],
+      "ms": 7894,
+      "cost": 0.012296,
+      "batch": 24,
+      "result": {
+        "total": 16,
+        "exact": 16,
+        "typographyEquivalent": 16,
+        "edits": 0,
+        "chars": 159,
+        "cerPercent": 0,
+        "blankExact": 4,
+        "blanks": 4,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "carbon-phone": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 9352,
+          "cost": 0.01764,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 11494,
+          "cost": 0.017656,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 12734,
+          "cost": 0.020064,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 12776,
+          "cost": 0.019624,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 12956,
+      "cost": 0.074984,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "carbon-phone2": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 10598,
+          "cost": 0.017184,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 10880,
+          "cost": 0.020064,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 11036,
+          "cost": 0.02008,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 12358,
+          "cost": 0.017676,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 12517,
+      "cost": 0.075004,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 95,
+        "typographyEquivalent": 95,
+        "edits": 1,
+        "chars": 1663,
+        "cerPercent": 0.06,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5],
+        "content": [5],
+        "review": [],
+        "silent": [5],
+        "silentContent": [5]
+      }
+    },
+    "carbon-screen": {
+      "limit": 2200,
+      "page": "screen",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 9737,
+          "cost": 0.017204,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 13214,
+          "cost": 0.020096,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 13320,
+          "cost": 0.020016,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-carbon",
+          "ms": 15459,
+          "cost": 0.02008,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 15657,
+      "cost": 0.077396,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 94,
+        "typographyEquivalent": 95,
+        "edits": 2,
+        "chars": 1663,
+        "cerPercent": 0.12,
+        "blankExact": 7,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [17, 38],
+        "content": [38],
+        "review": [17, 38],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "current-english": {
+      "limit": 2200,
+      "page": "english",
+      "mode": "current",
+      "geometry": { "ok": true, "rows": 7, "cols": 7, "cells": 14, "arrows": 16, "confidence": 1 },
+      "requests": [
+        {
+          "model": "google/gemini-3.8-flash",
+          "ms": 3974,
+          "cost": 0.0020715,
+          "ids": 14,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "ltr"
+        },
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 4675,
+          "cost": 0.00329775,
+          "ids": 14,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "ltr"
+        }
+      ],
+      "ms": 4747,
+      "cost": 0.0053692,
+      "contrast": {
+        "total": 16,
+        "exact": 16,
+        "typographyEquivalent": 16,
+        "edits": 0,
+        "chars": 159,
+        "cerPercent": 0,
+        "blankExact": 4,
+        "blanks": 4,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      },
+      "color": {
+        "total": 16,
+        "exact": 16,
+        "typographyEquivalent": 16,
+        "edits": 0,
+        "chars": 159,
+        "cerPercent": 0,
+        "blankExact": 4,
+        "blanks": 4,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      },
+      "pair": { "disagree": [], "sameWrong": [], "bothWrong": [] },
+      "result": {
+        "total": 16,
+        "exact": 16,
+        "typographyEquivalent": 16,
+        "edits": 0,
+        "chars": 159,
+        "cerPercent": 0,
+        "blankExact": 4,
+        "blanks": 4,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "current-phone": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "current",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "google/gemini-3.8-flash",
+          "ms": 15376,
+          "cost": 0.00756675,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 17585,
+          "cost": 0.00938925,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 17951,
+      "cost": 0.016956,
+      "contrast": {
+        "total": 96,
+        "exact": 88,
+        "typographyEquivalent": 88,
+        "edits": 20,
+        "chars": 1663,
+        "cerPercent": 1.2,
+        "blankExact": 5,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 34, 38, 50, 57, 58, 73, 84],
+        "content": [5, 34, 38, 50, 57, 58, 73, 84],
+        "review": [],
+        "silent": [5, 34, 38, 50, 57, 58, 73, 84],
+        "silentContent": [5, 34, 38, 50, 57, 58, 73, 84]
+      },
+      "color": {
+        "total": 96,
+        "exact": 89,
+        "typographyEquivalent": 90,
+        "edits": 18,
+        "chars": 1663,
+        "cerPercent": 1.08,
+        "blankExact": 5,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 17, 34, 50, 58, 61, 84],
+        "content": [5, 34, 50, 58, 61, 84],
+        "review": [],
+        "silent": [5, 17, 34, 50, 58, 61, 84],
+        "silentContent": [5, 34, 50, 58, 61, 84]
+      },
+      "pair": {
+        "disagree": [17, 38, 57, 61, 73],
+        "sameWrong": [5, 34, 50, 58, 84],
+        "bothWrong": [5, 34, 50, 58, 84]
+      },
+      "result": {
+        "total": 96,
+        "exact": 88,
+        "typographyEquivalent": 88,
+        "edits": 20,
+        "chars": 1663,
+        "cerPercent": 1.2,
+        "blankExact": 5,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 34, 38, 50, 57, 58, 73, 84],
+        "content": [5, 34, 38, 50, 57, 58, 73, 84],
+        "review": [17, 38, 57, 61, 73],
+        "silent": [5, 34, 50, 58, 84],
+        "silentContent": [5, 34, 50, 58, 84]
+      }
+    },
+    "current-screen": {
+      "limit": 2200,
+      "page": "screen",
+      "mode": "current",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 8819,
+          "cost": 0.00756675,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-3.8-flash",
+          "ms": 11609,
+          "cost": 0.00756675,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 11810,
+      "cost": 0.0151335,
+      "contrast": {
+        "total": 96,
+        "exact": 88,
+        "typographyEquivalent": 89,
+        "edits": 23,
+        "chars": 1663,
+        "cerPercent": 1.38,
+        "blankExact": 4,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 8, 17, 21, 34, 56, 58, 84],
+        "content": [5, 8, 21, 34, 56, 58, 84],
+        "review": [],
+        "silent": [5, 8, 17, 21, 34, 56, 58, 84],
+        "silentContent": [5, 8, 21, 34, 56, 58, 84]
+      },
+      "color": {
+        "total": 96,
+        "exact": 82,
+        "typographyEquivalent": 85,
+        "edits": 29,
+        "chars": 1663,
+        "cerPercent": 1.74,
+        "blankExact": 3,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 8, 13, 17, 34, 50, 56, 57, 58, 61, 73, 79, 84, 91],
+        "content": [5, 8, 34, 50, 56, 57, 58, 61, 73, 79, 84],
+        "review": [],
+        "silent": [5, 8, 13, 17, 34, 50, 56, 57, 58, 61, 73, 79, 84, 91],
+        "silentContent": [5, 8, 34, 50, 56, 57, 58, 61, 73, 79, 84]
+      },
+      "pair": {
+        "disagree": [13, 21, 50, 57, 61, 73, 79, 91],
+        "sameWrong": [5, 8, 17, 34, 56, 58, 84],
+        "bothWrong": [5, 8, 17, 34, 56, 58, 84]
+      },
+      "result": {
+        "total": 96,
+        "exact": 88,
+        "typographyEquivalent": 89,
+        "edits": 23,
+        "chars": 1663,
+        "cerPercent": 1.38,
+        "blankExact": 4,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 8, 17, 21, 34, 56, 58, 84],
+        "content": [5, 8, 21, 34, 56, 58, 84],
+        "review": [13, 21, 50, 57, 61, 73, 79, 91],
+        "silent": [5, 8, 17, 34, 56, 58, 84],
+        "silentContent": [5, 8, 34, 56, 58, 84]
+      }
+    },
+    "hydrogen-english": {
+      "limit": 2200,
+      "page": "english",
+      "mode": "tiles",
+      "geometry": { "ok": true, "rows": 7, "cols": 7, "cells": 14, "arrows": 16, "confidence": 1 },
+      "requests": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 5895,
+          "cost": 0.009411,
+          "ids": 16,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "ltr"
+        }
+      ],
+      "ms": 5975,
+      "cost": 0.009411,
+      "batch": 24,
+      "result": {
+        "total": 16,
+        "exact": 16,
+        "typographyEquivalent": 16,
+        "edits": 0,
+        "chars": 159,
+        "cerPercent": 0,
+        "blankExact": 4,
+        "blanks": 4,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "hydrogen-phone": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 5368,
+          "cost": 0.0107715,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 6987,
+          "cost": 0.0149175,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 7867,
+          "cost": 0.0170265,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 10307,
+          "cost": 0.0173385,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 10474,
+      "cost": 0.060054,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 95,
+        "typographyEquivalent": 95,
+        "edits": 1,
+        "chars": 1663,
+        "cerPercent": 0.06,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5],
+        "content": [5],
+        "review": [],
+        "silent": [5],
+        "silentContent": [5]
+      }
+    },
+    "hydrogen-phone2": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 5450,
+          "cost": 0.0122115,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 6432,
+          "cost": 0.013425,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 8066,
+          "cost": 0.0167415,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 12299,
+          "cost": 0.018921,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 12462,
+      "cost": 0.061299,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 94,
+        "typographyEquivalent": 95,
+        "edits": 2,
+        "chars": 1663,
+        "cerPercent": 0.12,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 13],
+        "content": [5],
+        "review": [],
+        "silent": [5, 13],
+        "silentContent": [5]
+      }
+    },
+    "hydrogen-screen": {
+      "limit": 2200,
+      "page": "screen",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 6803,
+          "cost": 0.013461,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 7218,
+          "cost": 0.0180285,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 7617,
+          "cost": 0.0113325,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 8490,
+          "cost": 0.0144915,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 8678,
+      "cost": 0.0573135,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 95,
+        "typographyEquivalent": 95,
+        "edits": 1,
+        "chars": 1663,
+        "cerPercent": 0.06,
+        "blankExact": 7,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [61],
+        "content": [61],
+        "review": [],
+        "silent": [61],
+        "silentContent": [61]
+      }
+    },
+    "hydrogen-screen2": {
+      "limit": 2200,
+      "page": "screen",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 6285,
+          "cost": 0.014886,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 7162,
+          "cost": 0.013911,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 7952,
+          "cost": 0.0134265,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 9051,
+          "cost": 0.01419,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 9252,
+      "cost": 0.0564135,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 94,
+        "typographyEquivalent": 95,
+        "edits": 2,
+        "chars": 1663,
+        "cerPercent": 0.12,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 13],
+        "content": [5],
+        "review": [],
+        "silent": [5, 13],
+        "silentContent": [5]
+      }
+    },
+    "hydrogen-sheet-phone": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "sheet",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 21913,
+          "cost": 0.041121,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 22051,
+      "cost": 0.041121,
+      "result": {
+        "total": 96,
+        "exact": 94,
+        "typographyEquivalent": 95,
+        "edits": 3,
+        "chars": 1663,
+        "cerPercent": 0.18,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 17],
+        "content": [5],
+        "review": [],
+        "silent": [5, 17],
+        "silentContent": [5]
+      }
+    },
+    "hydrogen-sheet-screen": {
+      "limit": 2200,
+      "page": "screen",
+      "mode": "sheet",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "ms": 20169,
+          "cost": 0.0378435,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 20301,
+      "cost": 0.0378435,
+      "result": {
+        "total": 96,
+        "exact": 95,
+        "typographyEquivalent": 96,
+        "edits": 1,
+        "chars": 1663,
+        "cerPercent": 0.06,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [17],
+        "content": [],
+        "review": [],
+        "silent": [17],
+        "silentContent": []
+      }
+    },
+    "local-english": {
+      "limit": 2200,
+      "page": "english",
+      "mode": "local",
+      "geometry": { "ok": true, "rows": 7, "cols": 7, "cells": 14, "arrows": 16, "confidence": 1 },
+      "requests": [],
+      "ms": 851,
+      "cost": 0,
+      "result": {
+        "total": 16,
+        "exact": 13,
+        "typographyEquivalent": 13,
+        "edits": 8,
+        "chars": 159,
+        "cerPercent": 5.03,
+        "blankExact": 1,
+        "blanks": 4,
+        "missing": 1,
+        "extras": 0,
+        "wrong": [4, 10, 12],
+        "content": [4, 10, 12],
+        "review": [12],
+        "silent": [4, 10],
+        "silentContent": [4, 10]
+      }
+    },
+    "local-phone": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "local",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [],
+      "ms": 2462,
+      "cost": 0,
+      "result": {
+        "total": 96,
+        "exact": 60,
+        "typographyEquivalent": 61,
+        "edits": 89,
+        "chars": 1663,
+        "cerPercent": 5.35,
+        "blankExact": 0,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [
+          5, 8, 9, 10, 13, 16, 17, 18, 19, 20, 21, 22, 23, 32, 38, 40, 41, 43, 44, 47, 48, 51, 52,
+          56, 58, 60, 61, 64, 67, 73, 81, 84, 85, 91, 92, 96
+        ],
+        "content": [
+          5, 8, 9, 10, 13, 16, 18, 19, 20, 21, 22, 23, 32, 38, 40, 41, 43, 44, 47, 48, 51, 52, 56,
+          58, 60, 61, 64, 67, 73, 81, 84, 85, 91, 92, 96
+        ],
+        "review": [],
+        "silent": [
+          5, 8, 9, 10, 13, 16, 17, 18, 19, 20, 21, 22, 23, 32, 38, 40, 41, 43, 44, 47, 48, 51, 52,
+          56, 58, 60, 61, 64, 67, 73, 81, 84, 85, 91, 92, 96
+        ],
+        "silentContent": [
+          5, 8, 9, 10, 13, 16, 18, 19, 20, 21, 22, 23, 32, 38, 40, 41, 43, 44, 47, 48, 51, 52, 56,
+          58, 60, 61, 64, 67, 73, 81, 84, 85, 91, 92, 96
+        ]
+      }
+    },
+    "local-screen": {
+      "limit": 2200,
+      "page": "screen",
+      "mode": "local",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [],
+      "ms": 2311,
+      "cost": 0,
+      "result": {
+        "total": 96,
+        "exact": 74,
+        "typographyEquivalent": 75,
+        "edits": 66,
+        "chars": 1663,
+        "cerPercent": 3.97,
+        "blankExact": 0,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [
+          5, 8, 10, 13, 17, 21, 38, 41, 45, 52, 56, 58, 60, 61, 64, 67, 69, 75, 84, 85, 90, 91
+        ],
+        "content": [
+          5, 8, 10, 13, 21, 38, 41, 45, 52, 56, 58, 60, 61, 64, 67, 69, 75, 84, 85, 90, 91
+        ],
+        "review": [],
+        "silent": [
+          5, 8, 10, 13, 17, 21, 38, 41, 45, 52, 56, 58, 60, 61, 64, 67, 69, 75, 84, 85, 90, 91
+        ],
+        "silentContent": [
+          5, 8, 10, 13, 21, 38, 41, 45, 52, 56, 58, 60, 61, 64, 67, 69, 75, 84, 85, 90, 91
+        ]
+      }
+    },
+    "sonnet-english": {
+      "limit": 2200,
+      "page": "english",
+      "mode": "tiles",
+      "geometry": { "ok": true, "rows": 7, "cols": 7, "cells": 14, "arrows": 16, "confidence": 1 },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 4751,
+          "cost": 0.010158,
+          "ids": 16,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "ltr"
+        }
+      ],
+      "ms": 4832,
+      "cost": 0.010158,
+      "batch": 24,
+      "result": {
+        "total": 16,
+        "exact": 16,
+        "typographyEquivalent": 16,
+        "edits": 0,
+        "chars": 159,
+        "cerPercent": 0,
+        "blankExact": 4,
+        "blanks": 4,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-phone": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 6228,
+          "cost": 0.01569,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 6766,
+          "cost": 0.014822,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 7402,
+          "cost": 0.017194,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 8193,
+          "cost": 0.01517,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 8392,
+      "cost": 0.062876,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [96],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-phone2": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 5568,
+          "cost": 0.014822,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 5967,
+          "cost": 0.01569,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 6333,
+          "cost": 0.01517,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 9206,
+          "cost": 0.018324,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 9367,
+      "cost": 0.064006,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [21, 96],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-screen": {
+      "limit": 2200,
+      "page": "screen",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 6446,
+          "cost": 0.015338,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 6536,
+          "cost": 0.015478,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 6700,
+          "cost": 0.015774,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 7483,
+          "cost": 0.014906,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 7669,
+      "cost": 0.061496,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-screen2": {
+      "limit": 2200,
+      "page": "screen",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 5691,
+          "cost": 0.015338,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 6013,
+          "cost": 0.015478,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 6144,
+          "cost": 0.015774,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 7731,
+          "cost": 0.016756,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 7922,
+      "cost": 0.063346,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "sonnet-sheet-1280": {
+      "limit": 1280,
+      "page": "phone",
+      "mode": "sheet",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9699587669350088
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 22986,
+          "cost": 0.046404,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 23126,
+      "cost": 0.046404,
+      "result": {
+        "total": 96,
+        "exact": 94,
+        "typographyEquivalent": 94,
+        "edits": 2,
+        "chars": 1663,
+        "cerPercent": 0.12,
+        "blankExact": 7,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [58, 85],
+        "content": [58, 85],
+        "review": [37, 38, 91, 92, 96],
+        "silent": [58, 85],
+        "silentContent": [58, 85]
+      }
+    },
+    "sonnet-sheet-phone": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "sheet",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "anthropic/claude-sonnet-5.6",
+          "ms": 21834,
+          "cost": 0.046024,
+          "ids": 63,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 21969,
+      "cost": 0.046024,
+      "result": {
+        "total": 96,
+        "exact": 96,
+        "typographyEquivalent": 96,
+        "edits": 0,
+        "chars": 1663,
+        "cerPercent": 0,
+        "blankExact": 8,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [37, 38, 96],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "tiles-english": {
+      "limit": 2200,
+      "page": "english",
+      "mode": "tiles",
+      "geometry": { "ok": true, "rows": 7, "cols": 7, "cells": 14, "arrows": 16, "confidence": 1 },
+      "requests": [
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 3966,
+          "cost": 0.002613,
+          "ids": 16,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "ltr"
+        }
+      ],
+      "ms": 4048,
+      "cost": 0.002613,
+      "batch": 24,
+      "result": {
+        "total": 16,
+        "exact": 16,
+        "typographyEquivalent": 16,
+        "edits": 0,
+        "chars": 159,
+        "cerPercent": 0,
+        "blankExact": 4,
+        "blanks": 4,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [],
+        "content": [],
+        "review": [],
+        "silent": [],
+        "silentContent": []
+      }
+    },
+    "tiles-phone": {
+      "limit": 2200,
+      "page": "phone",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232
+      },
+      "requests": [
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 4051,
+          "cost": 0.0031755,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 4092,
+          "cost": 0.00319125,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 6765,
+          "cost": 0.00308325,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 8472,
+          "cost": 0.0051645,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 8671,
+      "cost": 0.0146145,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 86,
+        "typographyEquivalent": 87,
+        "edits": 18,
+        "chars": 1663,
+        "cerPercent": 1.08,
+        "blankExact": 6,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 13, 17, 34, 50, 58, 64, 73, 81, 84],
+        "content": [5, 17, 34, 50, 58, 64, 73, 81, 84],
+        "review": [],
+        "silent": [5, 13, 17, 34, 50, 58, 64, 73, 81, 84],
+        "silentContent": [5, 17, 34, 50, 58, 64, 73, 81, 84]
+      }
+    },
+    "tiles-screen": {
+      "limit": 2200,
+      "page": "screen",
+      "mode": "tiles",
+      "geometry": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1
+      },
+      "requests": [
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 4489,
+          "cost": 0.0031875,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 5825,
+          "cost": 0.0031455,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 5842,
+          "cost": 0.00308325,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        },
+        {
+          "model": "google/gemini-3.7-flash",
+          "ms": 8611,
+          "cost": 0.0051855,
+          "ids": 24,
+          "unexpectedIdCount": 0,
+          "missingIdCount": 0,
+          "direction": "rtl"
+        }
+      ],
+      "ms": 8778,
+      "cost": 0.0146018,
+      "batch": 24,
+      "result": {
+        "total": 96,
+        "exact": 89,
+        "typographyEquivalent": 91,
+        "edits": 7,
+        "chars": 1663,
+        "cerPercent": 0.42,
+        "blankExact": 7,
+        "blanks": 8,
+        "missing": 0,
+        "extras": 0,
+        "wrong": [5, 13, 17, 34, 50, 58, 64],
+        "content": [5, 34, 50, 58, 64],
+        "review": [],
+        "silent": [5, 13, 17, 34, 50, 58, 64],
+        "silentContent": [5, 34, 50, 58, 64]
+      }
+    }
+  },
+  "geometry": {
+    "phone": {
+      "base": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge1800": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9713161933998465,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge1600": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9706643658326143,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge1280": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9699587669350088,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge1024": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9696969696969696,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge800": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9675773276809546,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge640": {
+        "ok": false,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 95,
+        "confidence": 0.9601413705085412,
+        "route": "arrowword",
+        "readyWithText": false,
+        "missing": 1,
+        "extra": 0
+      },
+      "deg-3": { "ok": false, "route": "other" },
+      "deg-2": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9386046932496833,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg-1": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9592374044706702,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg-0.5": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.960297131147541,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg0.5": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9737255586592178,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg1": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9915465385299874,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg2": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9645447219983884,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg3": { "ok": false, "route": "other" },
+      "jpeg85": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "jpeg60": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "jpeg40": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9711671270718232,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      }
+    },
+    "screen": {
+      "base": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge1800": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge1600": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge1280": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge1024": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge800": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "edge640": {
+        "ok": false,
+        "rows": 21,
+        "cols": 16,
+        "cells": 62,
+        "arrows": 97,
+        "confidence": 1,
+        "route": "arrowword",
+        "readyWithText": false,
+        "missing": 3,
+        "extra": 4
+      },
+      "deg-3": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9453693622855299,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg-2": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9599456890699253,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg-1": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9721684096684098,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg-0.5": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9989065867633917,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg0.5": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9989065867633917,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg1": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9691198690506169,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg2": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9623217922606925,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "deg3": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 0.9477446621907701,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "jpeg85": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "jpeg60": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      },
+      "jpeg40": {
+        "ok": true,
+        "rows": 21,
+        "cols": 16,
+        "cells": 63,
+        "arrows": 96,
+        "confidence": 1,
+        "route": "arrowword",
+        "readyWithText": true,
+        "missing": 0,
+        "extra": 0
+      }
+    },
+    "injection": {
+      "drop": { "n": 66, "passed": 58, "caughtByPathCheck": 66 },
+      "swap": { "n": 33, "passed": 33, "caughtByPathCheck": 0 }
+    }
+  },
+  "blanks": [
+    {
+      "page": "screen",
+      "limit": 2200,
+      "clues": 96,
+      "blankClues": 8,
+      "runs": 10,
+      "matched": 10,
+      "extra": 0,
+      "missed": 0,
+      "wrongCounts": []
+    },
+    {
+      "page": "screen",
+      "limit": 1600,
+      "clues": 96,
+      "blankClues": 8,
+      "runs": 10,
+      "matched": 10,
+      "extra": 0,
+      "missed": 0,
+      "wrongCounts": []
+    },
+    {
+      "page": "screen",
+      "limit": 1280,
+      "clues": 96,
+      "blankClues": 8,
+      "runs": 10,
+      "matched": 10,
+      "extra": 0,
+      "missed": 0,
+      "wrongCounts": []
+    },
+    {
+      "page": "screen",
+      "limit": 1024,
+      "clues": 96,
+      "blankClues": 8,
+      "runs": 10,
+      "matched": 9,
+      "extra": 2,
+      "missed": 1,
+      "wrongCounts": [
+        { "key": "99/115/down", "expected": 1, "actual": 0 },
+        { "key": "249/265/down", "expected": 0, "actual": 2 }
+      ]
+    },
+    { "page": "screen", "limit": 768, "error": "Indeterminate split or arrow at 87" },
+    {
+      "page": "phone",
+      "limit": 2200,
+      "clues": 96,
+      "blankClues": 8,
+      "runs": 10,
+      "matched": 10,
+      "extra": 0,
+      "missed": 0,
+      "wrongCounts": []
+    },
+    { "page": "phone", "limit": 1600, "error": "Indeterminate split or arrow at 259" },
+    { "page": "phone", "limit": 1280, "error": "Indeterminate split or arrow at 259" },
+    { "page": "phone", "limit": 1024, "error": "Indeterminate split or arrow at 259" },
+    { "page": "phone", "limit": 768, "error": "Indeterminate split or arrow at 2" },
+    {
+      "page": "english",
+      "limit": 2200,
+      "clues": 16,
+      "blankClues": 4,
+      "runs": 4,
+      "matched": 4,
+      "extra": 0,
+      "missed": 0,
+      "wrongCounts": []
+    },
+    {
+      "page": "english",
+      "limit": 1600,
+      "clues": 16,
+      "blankClues": 4,
+      "runs": 4,
+      "matched": 4,
+      "extra": 0,
+      "missed": 0,
+      "wrongCounts": []
+    },
+    {
+      "page": "english",
+      "limit": 1280,
+      "clues": 16,
+      "blankClues": 4,
+      "runs": 4,
+      "matched": 4,
+      "extra": 0,
+      "missed": 0,
+      "wrongCounts": []
+    },
+    {
+      "page": "english",
+      "limit": 1024,
+      "clues": 16,
+      "blankClues": 4,
+      "runs": 4,
+      "matched": 4,
+      "extra": 0,
+      "missed": 0,
+      "wrongCounts": []
+    },
+    {
+      "page": "english",
+      "limit": 768,
+      "clues": 16,
+      "blankClues": 4,
+      "runs": 4,
+      "matched": 4,
+      "extra": 0,
+      "missed": 0,
+      "wrongCounts": []
+    }
+  ],
+  "positions": [
+    { "page": "phone", "limit": 2200, "total": 96, "positive": 8, "hits": 8, "mismatches": [] },
+    { "page": "phone", "limit": 1280, "error": "Indeterminate split or arrow at 259" },
+    { "page": "phone", "limit": 1024, "error": "Indeterminate split or arrow at 259" },
+    { "page": "screen", "limit": 2200, "total": 96, "positive": 8, "hits": 8, "mismatches": [] },
+    { "page": "screen", "limit": 1280, "total": 96, "positive": 8, "hits": 8, "mismatches": [] },
+    {
+      "page": "screen",
+      "limit": 1024,
+      "total": 96,
+      "positive": 8,
+      "hits": 7,
+      "mismatches": [
+        { "id": 38, "observed": "T", "expected": "T_T" },
+        { "id": 79, "observed": "T__T", "expected": "T" }
+      ]
+    },
+    { "page": "english", "limit": 2200, "total": 16, "positive": 4, "hits": 4, "mismatches": [] },
+    { "page": "english", "limit": 1280, "total": 16, "positive": 4, "hits": 4, "mismatches": [] },
+    { "page": "english", "limit": 1024, "total": 16, "positive": 4, "hits": 4, "mismatches": [] }
+  ]
+}

@@ -1,0 +1,115 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+const images = v.record(v.string(), v.string());
+const kind = v.union(v.literal("arrowword"), v.literal("crossword"));
+const grid = v.object({
+  title: v.string(),
+  rows: v.number(),
+  cols: v.number(),
+  direction: v.union(v.literal("ltr"), v.literal("rtl")),
+  kind,
+  blocks: v.array(v.number()),
+  clues: v.array(
+    v.object({
+      cell: v.union(v.number(), v.null()),
+      start: v.number(),
+      dir: v.union(v.literal("left"), v.literal("right"), v.literal("up"), v.literal("down")),
+      text: v.string(),
+      number: v.optional(v.number()),
+      uncertain: v.optional(v.boolean()),
+    }),
+  ),
+});
+export const puzzle = grid.extend({ sources: v.optional(images) });
+export const answerState = v.object({
+  cells: v.string(),
+  tentative: v.optional(v.array(v.number())),
+});
+
+export default defineSchema({
+  // A puzzle owns exactly one board and optional photo set. Separating those
+  // immutable documents keeps library subscriptions and activity writes small.
+  puzzles: defineTable({
+    board: v.id("boards"),
+    photos: v.optional(v.id("sources")),
+    title: v.string(),
+    rows: v.number(),
+    cols: v.number(),
+    kind,
+    total: v.number(),
+    clueCount: v.optional(v.number()),
+    // One bit per physical square. Older puzzles acquire it on first use.
+    playable: v.optional(v.bytes()),
+    expiresAt: v.number(),
+    shareToken: v.optional(v.string()),
+    deleting: v.optional(v.boolean()),
+  })
+    .index("by_expiry", ["expiresAt"])
+    .index("by_share", ["shareToken"]),
+  boards: defineTable({
+    puzzle: grid,
+    preview: v.optional(v.object({ key: v.string(), bytes: v.bytes() })),
+  }),
+  sources: defineTable(
+    v.union(
+      v.object({ code: v.optional(v.string()), images }),
+      v.object({
+        code: v.optional(v.string()),
+        groups: v.array(v.object({ keys: v.array(v.string()), file: v.id("_storage") })),
+      }),
+    ),
+  ).index("by_code", ["code"]),
+  rooms: defineTable(
+    v.union(
+      // Pre-library rooms stay playable while the cleanup job migrates them.
+      v.object({ code: v.string(), puzzle: grid }),
+      v.object({
+        code: v.string(),
+        puzzleId: v.id("puzzles"),
+        holder: v.optional(v.string()),
+        canShare: v.boolean(),
+        filled: v.number(),
+        answers: v.optional(v.id("answers")),
+        lastPlayed: v.number(),
+      }),
+    ),
+  )
+    .index("by_code", ["code"])
+    .index("by_holder_activity", ["holder", "lastPlayed"])
+    .index("by_puzzle_holder", ["puzzleId", "holder"]),
+  // A room code can be reused after deletion. Bookmarks follow only the
+  // original room, and never make the viewer a holder of the puzzle.
+  joinedRooms: defineTable({
+    roomId: v.id("rooms"),
+    viewer: v.string(),
+    lastPlayed: v.number(),
+  })
+    .index("by_roomId_and_viewer", ["roomId", "viewer"])
+    .index("by_viewer_and_lastPlayed", ["viewer", "lastPlayed"]),
+  // Keep letters and tentative words out of library and presence reads.
+  answers: defineTable(answerState),
+  members: defineTable({
+    roomId: v.id("rooms"),
+    owner: v.string(),
+  })
+    .index("by_room_owner", ["roomId", "owner"])
+    .index("by_owner", ["owner"]),
+  letters: defineTable({
+    code: v.string(),
+    cell: v.number(),
+    value: v.string(),
+  }).index("by_code_cell", ["code", "cell"]),
+  players: defineTable({
+    code: v.string(),
+    token: v.string(),
+    member: v.optional(v.id("members")),
+    moved: v.optional(v.number()),
+    name: v.string(),
+    color: v.number(),
+    cell: v.union(v.number(), v.null()),
+    expires: v.number(),
+  })
+    .index("by_code_token", ["code", "token"])
+    .index("by_member", ["member"]),
+});
