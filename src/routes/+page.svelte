@@ -25,6 +25,7 @@
   import Library from "../lib/Library.svelte";
   import Brand from "../lib/Brand.svelte";
   import Cover from "../lib/Cover.svelte";
+  import Welcome from "../lib/Welcome.svelte";
   import Dialog from "../lib/Dialog.svelte";
   import Review from "../lib/Review.svelte";
   import type { Puzzle } from "../lib/puzzle";
@@ -409,7 +410,8 @@
       />
     {/key}
   {:else}
-    <div class={["choices", { returning: history.length > 0 || items.length > 0 }]}>
+    {#if !account}<Welcome />{/if}
+    <div class="choices">
       <button class="choice" onclick={() => show("upload")}>
         <span class="art"><Cover index={1} /></span>
         <span class="info"
@@ -418,7 +420,7 @@
               ? remaining
                 ? `${remaining} of ${scanLimit} scans left this month`
                 : `Scans reset ${resets}`
-              : "Sign in to take or upload a photo"}</span
+              : "Sign in to scan or upload"}</span
           ></span
         >
         <span class="go"><ArrowRight size={24} strokeWidth={2.5} /></span>
@@ -427,9 +429,7 @@
         <span class="art"><Cover index={2} /></span>
         <span class="info"
           ><strong>Join a room</strong><span
-            >{account
-              ? "Use a code or invite link"
-              : "Use a code or link · No account needed"}</span
+            >{account ? "Use a code or invite link" : "Code or link · No sign-in needed"}</span
           ></span
         >
         <span class="go"><ArrowRight size={24} strokeWidth={2.5} /></span>
@@ -710,7 +710,7 @@
     margin: auto;
   }
   header {
-    height: 77px;
+    height: clamp(64px, 9svh, 77px);
     border-bottom: 1.5px solid var(--ink);
   }
   nav {
@@ -758,12 +758,12 @@
     font-weight: 800;
   }
   main {
-    padding-bottom: 42px;
+    padding-bottom: clamp(16px, 2.5svh, 32px);
   }
   .choices {
     display: grid;
-    gap: clamp(16px, 2.7dvh, 26px);
-    padding-top: clamp(22px, 4.2dvh, 45px);
+    gap: clamp(15px, 2.3svh, 24px);
+    padding-top: clamp(15px, 2.3svh, 32px);
     margin: auto;
     max-width: 480px;
   }
@@ -771,10 +771,10 @@
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     text-align: left;
     background: var(--coral);
-    padding: 14px 20px 21px;
+    padding: 8px 16px 16px;
     border-radius: 22px;
     border: 2px solid var(--ink);
     box-shadow: 3px 4px var(--ink);
@@ -785,11 +785,11 @@
   .art {
     grid-column: span 2;
     justify-self: center;
-    width: min(84%, 32dvh);
+    width: min(80%, clamp(96px, 42svh - 144px, 240px));
   }
   .info {
     display: grid;
-    gap: 5px;
+    gap: 4px;
   }
   .info strong {
     font: 800 clamp(28px, 8.2vw, 36px)/1.08 var(--display);
@@ -797,6 +797,7 @@
   }
   .info span {
     font-size: clamp(14px, 4vw, 17px);
+    line-height: 1.25;
     font-weight: 600;
     letter-spacing: -0.025em;
   }
@@ -924,29 +925,13 @@
       width: 39px;
     }
   }
-  @media (max-width: 699px) {
-    .returning {
-      padding-top: 22px;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
+  @media (max-width: 699px) and (max-height: 620px) {
+    .choice {
+      padding: 6px 14px 12px;
+      row-gap: 5px;
     }
-    .returning .art {
-      grid-column: 1;
-      width: min(86%, 135px);
-    }
-    .returning .choice {
-      grid-template-columns: 1fr;
-      padding: 12px 4px 14px;
-      gap: 9px;
-      text-align: center;
-      border-radius: 18px;
-    }
-    .returning .info strong {
-      font-size: clamp(18px, 5.2vw, 24px);
-    }
-    .returning .go,
-    .returning .info span {
-      display: none;
+    .info {
+      gap: 3px;
     }
   }
   @media (min-width: 700px) {
@@ -967,14 +952,14 @@
     .choices {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: clamp(24px, 3.1vw, 42px);
-      padding-top: clamp(32px, 10dvh, 100px);
+      padding-top: clamp(24px, 4.5svh, 52px);
     }
     .choice {
-      padding: 7% 7% 8%;
-      gap: 28px 6px;
+      padding: 5% 6% 6%;
+      gap: clamp(12px, 2svh, 24px) 6px;
     }
     .art {
-      width: 90%;
+      width: min(90%, clamp(180px, 36svh, 340px));
     }
     .info strong {
       font-size: clamp(29px, 3.1vw, 40px);
@@ -986,31 +971,6 @@
       width: clamp(44px, 4vw, 54px);
       height: auto;
       aspect-ratio: 1;
-    }
-    section {
-      margin-top: 64px;
-    }
-    .returning {
-      padding-top: 30px;
-    }
-    .returning .choice {
-      grid-template-columns: 30% 1fr;
-      gap: 6%;
-      padding: 5%;
-      border-radius: 18px;
-    }
-    .returning .art {
-      grid-column: 1;
-      width: 100%;
-    }
-    .returning .info strong {
-      font-size: clamp(24px, 2.5vw, 32px);
-    }
-    .returning .info span {
-      font-size: clamp(14px, 1.4vw, 16px);
-    }
-    .returning .go {
-      display: none;
     }
   }
 </style>
