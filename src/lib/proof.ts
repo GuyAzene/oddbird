@@ -15,22 +15,19 @@ export function inspect(p: Puzzle) {
     return "";
   });
   const orphan = grid.entries.findIndex((e, i) => grid.empty(i) && !e.words.length);
-  const pending = p.clues.map((c, i) => !!invalid[i] || !c.text.trim());
+  const pending = p.clues.map((c, i) => !!invalid[i] || !c.text.trim() || !!c.uncertain);
   const count = pending.filter(Boolean).length;
-  const suggestions = p.clues.map((c, i) => !pending[i] && !!c.uncertain);
   return {
     grid,
     invalid,
     orphan,
     pending,
-    suggestions,
     count,
     ready: !count && orphan < 0 && grid.total > 0 && p.clues.length > 0,
   };
 }
 
-// A player explicitly chooses to use the displayed transcription by creating the room.
-// OCR warnings stay in the draft. Missing text and impossible answer paths still block play.
+// Only a human confirmation can clear a flagged reading, even if both passes agree.
 export function roomPuzzle(p: Puzzle): Puzzle | null {
   if (!inspect(p).ready) return null;
   return {

@@ -32,6 +32,7 @@
   import SignupPrompt from "../../../lib/SignupPrompt.svelte";
   import { api } from "../../../../convex/_generated/api";
   import PuzzleShare from "../../../lib/PuzzleShare.svelte";
+  import EditPuzzle from "../../../lib/EditPuzzle.svelte";
   import Brand from "../../../lib/Brand.svelte";
   import Dialog from "../../../lib/Dialog.svelte";
   import { fitViewport } from "../../../lib/viewport";
@@ -65,7 +66,16 @@
   let account = $state.raw<Account>();
   let canShare = $state(false);
   let modal = $state<
-    "share" | "invite" | "name" | "signup" | "source" | "players" | "keyboard" | "help" | null
+    | "edit"
+    | "share"
+    | "invite"
+    | "name"
+    | "signup"
+    | "source"
+    | "players"
+    | "keyboard"
+    | "help"
+    | null
   >(null);
   let copied = $state("");
   let failed = $state(false);
@@ -216,6 +226,7 @@
           if (stopped) return;
           const first = !room;
           const previousProgress = progress;
+          const previousTitle = room?.puzzle.title;
           room = data;
           if (first) {
             photos = data.puzzle.sources ?? {};
@@ -230,7 +241,11 @@
             });
           }
           // Cursor updates should never serialize a guest's entire history.
-          if (!first && (id || previousProgress === progress)) return;
+          if (
+            !first &&
+            (id || (previousProgress === progress && previousTitle === data.puzzle.title))
+          )
+            return;
           const visit = { title: data.puzzle.title, code, progress };
           if (!id) remember(visit);
           else if (first) {
@@ -241,12 +256,13 @@
             firstClient = undefined;
             void joined
               .then((client) => client.mutation(api.library.remember, { code: visit.code }))
-              .then(() => {
-                if (!leaving && !stopped)
-                  saveRecent(
-                    getRecent(id).filter((r) => r.code !== visit.code),
-                    id,
-                  );
+              .then((uploader) => {
+                if (stopped || leaving || !room) return;
+                canShare = uploader;
+                saveRecent(
+                  getRecent(id).filter((r) => r.code !== visit.code),
+                  id,
+                );
               })
               .catch(() => {
                 /* Home retries the pending visit. */
@@ -524,7 +540,19 @@
           ><ArrowLeft size={19} /><img width="35" height="35" alt="" src="/mark.svg" /></a
         >
         <div class="name">
-          <h1 dir="auto">{room.puzzle.title}</h1>
+          <div class="line puzzle-name">
+            <h1 dir="auto">{room.puzzle.title}</h1>
+            {#if canShare && account && session}
+              <button
+                class="icon"
+                aria-label="Edit puzzle"
+                title="Edit puzzle"
+                onclick={() => (modal = "edit")}
+              >
+                <Pencil size={16} />
+              </button>
+            {/if}
+          </div>
           {#if grid?.total && filled === grid.total && tentative.size}
             <span>{tentative.size} tentative {tentative.size === 1 ? "word" : "words"}</span>
           {:else if grid?.total && filled === grid.total && !overview}
@@ -833,7 +861,20 @@
   {/if}
 </div>
 
-{#if modal === "share" && account}
+{#if modal === "edit" && account && canShare && session && puzzle}
+  <EditPuzzle
+    {code}
+    accountId={account.id}
+    current={{
+      puzzle,
+      roomId: session.roomId,
+      photoKeys: session.photoKeys,
+      loadPhotos: session.loadPhotos,
+    }}
+    initialClue={clue}
+    close={() => (modal = null)}
+  />
+{:else if modal === "share" && account}
   <PuzzleShare {code} accountId={account.id} close={() => (modal = null)} />
 {:else if modal === "invite"}
   <Dialog title="Invite to your room" close={() => (modal = null)}>
@@ -916,6 +957,11 @@
         <p class="line" role="status"><LoaderCircle class="spin" size={18} /> Loading print…</p>
       {/if}
       <h3 dir="auto"><ClueText text={active?.text ?? ""} /></h3>
+      {#if canShare && account && session}
+        <button class="btn secondary" onclick={() => (modal = "edit")}>
+          <Pencil size={16} />Edit clue
+        </button>
+      {/if}
     </div>
   </Dialog>
 {:else if modal === "keyboard"}
@@ -1017,6 +1063,15 @@
     width: fit-content;
     max-width: 100%;
     line-height: 1.2;
+  }
+  .puzzle-name {
+    gap: 0;
+  }
+  .puzzle-name .icon {
+    color: var(--action);
+    width: 36px;
+    height: 36px;
+    margin-block: -6px;
   }
   .name span {
     font-size: 13px;

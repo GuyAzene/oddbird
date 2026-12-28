@@ -7,6 +7,7 @@ Turn a newspaper crossword or arrowword into a private puzzle room. Take a photo
 ![Two players filling in Pocket Arrows. The active word is coral and a tentative clue is marked in gold.](docs/room.png)
 
 - **Scan a puzzle.** Sign in to upload a photo. Each account gets [20 scans per calendar month](docs/guide.md#scan-allowance).
+- **Check the print.** Oddbird rereads flagged clues automatically. Confirm those clues before opening the room. You can rename your upload or correct its clues later without resetting anyone’s answers.
 - **Join as a guest.** Open an invite link or enter a room code and choose a display name. There’s no public puzzle catalog.
 - **Play in either direction.** Hebrew and English clues, right-to-left grids, bent arrows and split clue cells are supported.
 - **Mark a guess.** Press `?` to flag a whole word. A crossing keeps its own status. There’s no answer key or automatic grading.

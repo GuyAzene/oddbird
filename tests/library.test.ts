@@ -169,6 +169,142 @@ it("makes sharing an explicit signed-in action and creates exactly one independe
   });
 });
 
+it("propagates uploader corrections across copies without touching print, answers or activity", async () => {
+  const { db, owner, friend, other } = setup();
+  const original = newspaperWithPhotos();
+  const code = await owner.mutation(rooms.create, { puzzle: original });
+  const token = await owner.mutation(library.share, { code });
+  const copy = await friend.mutation(library.accept, { token });
+  expect(await owner.mutation(library.remember, { code })).toBe(true);
+  expect(await friend.mutation(library.remember, { code: copy })).toBe(false);
+  expect(await friend.mutation(library.remember, { code })).toBe(false);
+  await db.mutation(rooms.pulse, { code, ...participant, guestKey: "a".repeat(32) });
+  await db.mutation(rooms.write, { code, cell: 1, value: "א" });
+  await db.mutation(rooms.write, { code: copy, cell: 1, value: "ב" });
+  await db.mutation(rooms.setTentative, {
+    code,
+    token: participant.token,
+    clue: 1,
+    tentative: true,
+  });
+  const initial = await db.query(rooms.open, { code });
+  if (!initial?.puzzleId) throw new Error("Missing puzzle");
+  const { roomId, puzzleId } = initial;
+  expect(initial.revision).toBe(0);
+  expect(await db.query(rooms.revision, { puzzleId })).toBe(0);
+  const [uploaded] = await owner.query(library.list);
+  const {
+    items: [shared],
+    joined: [joined],
+  } = await friend.query(library.home);
+  const expected = structuredClone(original);
+  expected.title = "תשחץ שבת";
+  expected.clues[1].text = "ההתחלה של __";
+  const edit = {
+    code,
+    roomId,
+    title: { before: original.title, after: expected.title },
+    clues: [{ index: 1, before: original.clues[1].text, after: expected.clues[1].text }],
+  };
+  vi.setSystemTime(start + day);
+  expect(await owner.mutation(library.edit, edit)).toBe(1);
+  expect(await owner.mutation(library.edit, edit)).toBe(1);
+  expect(await db.query(rooms.revision, { puzzleId })).toBe(1);
+  const fresh = await other.mutation(library.accept, { token });
+  for (const room of [code, copy, fresh]) {
+    const opened = await expectPhotos(db, room, expected, { "0": photo });
+    expect(opened).toMatchObject({ puzzleId, revision: 1 });
+  }
+  expect(await db.query(rooms.play, { code })).toEqual({ cells: " א", tentative: [1] });
+  expect(await db.query(rooms.play, { code: copy })).toEqual({ cells: " ב" });
+  expect(await db.query(rooms.play, { code: fresh })).toEqual({ cells: "" });
+  expect(await owner.query(library.list)).toEqual([{ ...uploaded, title: expected.title }]);
+  expect(await friend.query(library.home)).toEqual({
+    items: [{ ...shared, title: expected.title }],
+    joined: [{ ...joined, title: expected.title }],
+  });
+  expect(await db.query(library.preview, { token })).toMatchObject({ title: expected.title });
+});
+
+it("requires the original upload, signed holder and exact room even after removal", async () => {
+  const { db, owner, friend } = setup();
+  const code = await owner.mutation(rooms.create, { puzzle });
+  const token = await owner.mutation(library.share, { code });
+  const copy = await friend.mutation(library.accept, { token });
+  const { roomId } = await expectPhotos(db, code, puzzle);
+  const recipient = await expectPhotos(db, copy, puzzle);
+  const edit = { code, roomId, title: { before: puzzle.title, after: "Weekend" }, clues: [] };
+  await expect(db.mutation(library.edit, edit)).rejects.toThrow("Sign in");
+  await expect(friend.mutation(library.edit, edit)).rejects.toThrow("not in your library");
+  await expect(
+    friend.mutation(library.edit, { ...edit, code: copy, roomId: recipient.roomId }),
+  ).rejects.toThrow("original uploader");
+  await expect(owner.mutation(library.edit, { ...edit, roomId: recipient.roomId })).rejects.toThrow(
+    "no longer available",
+  );
+  await owner.mutation(library.remove, { code });
+  await expect(owner.mutation(library.edit, edit)).rejects.toThrow("not in your library");
+  expect((await expectPhotos(db, copy, puzzle)).revision).toBe(0);
+  await friend.mutation(library.remove, { code: copy });
+  expect(await db.query(rooms.revision, { puzzleId: recipient.puzzleId! })).toBeNull();
+});
+
+it("merges independent corrections, rejecting the entire save on an overlapping stale edit", async () => {
+  const { db, owner } = setup();
+  const code = await owner.mutation(rooms.create, { puzzle });
+  const { roomId } = await expectPhotos(db, code, puzzle);
+  const first = { index: 0, before: mini.clues[0].text, after: "Polish" };
+  const next = { index: 1, before: mini.clues[1].text, after: "Quick" };
+  const [a, b] = await Promise.all(
+    [first, next].map((field) => owner.mutation(library.edit, { code, roomId, clues: [field] })),
+  );
+  expect([a, b].sort((x, y) => x - y)).toEqual([1, 2]);
+  const title = { before: puzzle.title, after: "Saturday" };
+  await expect(
+    owner.mutation(library.edit, {
+      code,
+      roomId,
+      title,
+      clues: [
+        { index: 2, before: mini.clues[2].text, after: "Top" },
+        { ...first, after: "Other" },
+      ],
+    }),
+  ).rejects.toThrow("changed on another device");
+  const changed = structuredClone(puzzle);
+  changed.clues[0].text = first.after;
+  changed.clues[1].text = next.after;
+  expect((await expectPhotos(db, code, changed)).revision).toBe(2);
+  expect(await owner.mutation(library.edit, { code, roomId, title, clues: [] })).toBe(3);
+  await expect(
+    owner.mutation(library.edit, { code, roomId, title: { ...title, after: "Late" }, clues: [] }),
+  ).rejects.toThrow("changed on another device");
+});
+
+it("rejects invalid titles, clues and duplicate indices before applying any edits", async () => {
+  const { db, owner } = setup();
+  const code = await owner.mutation(rooms.create, { puzzle });
+  const { roomId } = await expectPhotos(db, code, puzzle);
+  const clue = { index: 1, before: mini.clues[1].text, after: "Quick" };
+  const title = { before: mini.title, after: "Weekend" };
+  for (const index of [-1, 0.5, mini.clues.length, NaN, Infinity])
+    await expect(
+      owner.mutation(library.edit, { code, roomId, title, clues: [{ ...clue, index }] }),
+    ).rejects.toThrow("Choose each clue");
+  await expect(
+    owner.mutation(library.edit, { code, roomId, title, clues: [clue, clue] }),
+  ).rejects.toThrow("Choose each clue");
+  for (const after of ["  ", "x".repeat(501)])
+    await expect(
+      owner.mutation(library.edit, { code, roomId, title, clues: [{ ...clue, after }] }),
+    ).rejects.toThrow("500");
+  for (const after of ["  ", "x".repeat(121)])
+    await expect(
+      owner.mutation(library.edit, { code, roomId, title: { ...title, after }, clues: [clue] }),
+    ).rejects.toThrow("120");
+  expect((await expectPhotos(db, code, puzzle)).revision).toBe(0);
+});
+
 it("revokes removed rooms and the uploader's link while other holders retain their copies", async () => {
   const { db, owner, friend, other } = setup();
   const code = await owner.mutation(rooms.create, { puzzle });

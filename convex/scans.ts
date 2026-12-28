@@ -88,7 +88,7 @@ export const claim = internalMutation({
     if (now >= scan.started + scanLifetime) return { status: 409 as const };
     if (review) {
       const bit = 1 << part;
-      if (scan.reviews & bit || (mode === "sheet" && scan.mode !== "sheet"))
+      if (scan.reviews & bit || (mode !== "detail" && scan.mode !== mode))
         return { status: 409 as const };
       scan.reviews |= bit;
     } else {

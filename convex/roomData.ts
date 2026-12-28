@@ -6,6 +6,9 @@ import { gridFor } from "../src/lib/puzzle";
 import { answerLetter, type AnswerState } from "../src/lib/answer";
 
 export const maxSide = 40;
+export const maxTitle = 120;
+export const maxClue = 500;
+export const boardSizeLimit = 200_000;
 export const capacity = 32;
 const day = 24 * 60 * 60 * 1000;
 

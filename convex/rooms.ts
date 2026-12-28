@@ -20,13 +20,16 @@ import { userId } from "./identity";
 import {
   addPuzzle,
   addRoom,
+  boardSizeLimit,
   capacity,
   expiresAt,
   getPlayable,
   playingRoom,
   legacyPhotos,
   lookup,
+  maxClue,
   maxSide,
+  maxTitle,
   migrateRoom,
   readAnswers,
   removeLegacyLetters,
@@ -44,10 +47,10 @@ function inside(p: Puzzle, cell: number) {
 function validate({ sources, ...p }: Puzzle) {
   if (
     ![p.rows, p.cols].every((n) => Number.isInteger(n) && n >= 1 && n <= maxSide) ||
-    p.title.length > 120 ||
+    p.title.length > maxTitle ||
     p.blocks.length > p.rows * p.cols ||
     p.clues.length > p.rows * p.cols * 2 ||
-    JSON.stringify(p).length >= 200_000
+    JSON.stringify(p).length >= boardSizeLimit
   ) {
     throw new ConvexError("Check the puzzle size and title.");
   }
@@ -62,7 +65,7 @@ function validate({ sources, ...p }: Puzzle) {
       hidden.add(clue.cell);
     }
     if (
-      clue.text.length > 500 ||
+      clue.text.length > maxClue ||
       (clue.number !== undefined && (!Number.isSafeInteger(clue.number) || clue.number < 0))
     ) {
       throw new ConvexError("Check the clue numbers and lengths.");
@@ -153,8 +156,8 @@ export const exists = query({
   handler: async (ctx, { code }) => !!(await lookup(ctx, code)),
 });
 
-// The one-time board read includes a small preview and the list of available
-// crop keys. Never pass storage IDs or permanent file URLs to a participant.
+// On entry and after an edit, include a small preview and available crop
+// keys. Never pass storage IDs or permanent file URLs to a participant.
 async function openRoom(ctx: QueryCtx, code: string) {
   const entry = await lookup(ctx, code);
   if (!entry) return null;
@@ -177,6 +180,8 @@ async function openRoom(ctx: QueryCtx, code: string) {
   const grid: Puzzle = sources ? { ...board.puzzle, sources } : board.puzzle;
   return {
     roomId: entry.room._id,
+    puzzleId: entry.meta?._id ?? null,
+    revision: entry.meta?.revision ?? 0,
     puzzle: grid,
     groups: photos && "groups" in photos ? photos.groups.map(({ keys }) => keys) : [],
   };
@@ -188,11 +193,25 @@ export const open = query({
     v.null(),
     v.object({
       roomId: v.id("rooms"),
+      puzzleId: v.union(v.id("puzzles"), v.null()),
+      revision: v.number(),
       puzzle,
       groups: v.array(v.array(v.string())),
     }),
   ),
   handler: (ctx, { code }) => openRoom(ctx, code),
+});
+
+// All copies can watch the same counter. It reveals no puzzle content and
+// never reads a room, answer, board or photo on the typing path. Clients
+// still need a valid room code to retrieve the changed board through open.
+export const revision = query({
+  args: { puzzleId: v.id("puzzles") },
+  returns: v.union(v.number(), v.null()),
+  handler: async (ctx, { puzzleId }) => {
+    const meta = await ctx.db.get("puzzles", puzzleId);
+    return meta && !meta.deleting ? (meta.revision ?? 0) : null;
+  },
 });
 
 // Keep previous clients playable across a rolling deployment.

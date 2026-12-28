@@ -2,7 +2,7 @@
   import { untrack, onDestroy } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import {
-    ArrowLeftRight,
+    Undo2,
     Pencil,
     ArrowLeft,
     ArrowRight,
@@ -31,6 +31,7 @@
   import { detail, rereadClues, type Draft } from "./reader";
   import { inspect, roomPuzzle } from "./proof";
   import { displayClue, normalizeBlanks, spokenClue } from "./blanks";
+  import ClueCheck from "./ClueCheck.svelte";
   import Cover from "./Cover.svelte";
   import ClueText from "./ClueText.svelte";
   import { contextCrop, sourcesFor } from "./sources";
@@ -57,13 +58,26 @@
   let nameField: DisplayName;
   // Keep conflicting readings available without another model request.
   const alternates = new SvelteMap<Clue, string>();
+  for (const i of initial.autoReview?.indices ?? []) {
+    const clue = base.clues[i];
+    const second = initial.autoReview?.alternatives[i];
+    clue.uncertain = true;
+    if (!clue.text.trim() && second) {
+      clue.text = second;
+      // An empty original is different from two matching readings.
+      alternates.set(clue, "");
+    } else if (second) alternates.set(clue, second);
+  }
+  const firstFlag = inspect(base).pending.indexOf(true);
   let p = $state.raw(base);
-  let id = $state(base.clues.length ? 0 : -1);
-  let cell = $state(base.clues[0]?.cell ?? base.clues[0]?.start ?? 0);
+  const firstId = firstFlag >= 0 ? firstFlag : base.clues.length ? 0 : -1;
+  let id = $state(firstId);
+  let cell = $state(base.clues[firstId]?.cell ?? base.clues[firstId]?.start ?? 0);
   let editing = $state(false);
+  let beforeEdit = $state.raw<Clue>();
   let creating = $state(false);
   let creationError = $state("");
-  let lastChoice = $state.raw<{ index: number; previous: Clue; proposal: string } | null>(null);
+  let lastChoice = $state.raw<{ index: number; previous: Clue } | null>(null);
   let filtered = $state(true);
   let pane = $state<"grid" | "clues">(initial.needsGrid || !base.clues.length ? "grid" : "clues");
   let discard = $state(false);
@@ -87,22 +101,29 @@
   let sourceOverride = $state<Record<number, string>>({});
   const proof = $derived(inspect(p));
   const all = $derived(p.clues.map((_, i) => i));
-  const suggested = $derived(all.filter((i) => proof.suggestions[i]));
-  const issues = $derived(proof.count ? all.filter((i) => proof.pending[i]) : suggested);
+  const issues = $derived(all.filter((i) => proof.pending[i]));
+  const current = $derived(proof.pending[id] ? id : issues[0]);
+  const check = $derived(p.clues[current]);
+  const parts = $derived(check?.cell != null ? proof.grid.entries[check.cell]?.clues : undefined);
+  const reviewing = $derived(filtered && !!proof.count);
   let originalLayout = $state(true);
   let retrying = $state(false);
   let scanNotice = $state(initial.notice);
+  let reviewNotice = $state(initial.autoReview?.notice);
   let retryMessage = $state("");
   const retryController = new AbortController();
   onDestroy(() => retryController.abort());
   const retryIds = $derived(
     originalLayout && draft.original && draft.scan && p.kind === "arrowword"
-      ? issues.filter((i) => !p.clues[i].text.trim() || p.clues[i].uncertain)
+      ? issues.filter(
+          (i) => !alternates.has(p.clues[i]) && (!p.clues[i].text.trim() || p.clues[i].uncertain),
+        )
       : [],
   );
-  const visible = $derived(filtered && issues.length ? issues : all);
+
   const entry = $derived(proof.grid.entries[cell]);
   const clue = $derived(p.clues[id]);
+  const dirty = $derived(!!beforeEdit && beforeEdit !== clue);
   const ids = $derived(p.kind === "arrowword" ? entry.clues : entry.words);
   const path = $derived(proof.grid.words[id] ?? []);
   function pictures(current: Puzzle) {
@@ -127,14 +148,31 @@
       : "",
   );
   const alt = $derived(clue ? alternates.get(clue) : "");
+  function review() {
+    pane = "clues";
+    settings = false;
+    filtered = true;
+    pick(current);
+    document.querySelector(".readings")?.scrollIntoView({ block: "start" });
+  }
+  function move(amount: number) {
+    pick(issues[(issues.indexOf(current) + amount + issues.length) % issues.length]);
+  }
   function edit(i: number) {
     if (i < 0 || busy) return;
     pick(i);
+    beforeEdit = p.clues[id];
     editing = true;
+  }
+  function restoreEdit() {
+    if (beforeEdit && beforeEdit !== p.clues[id]) replace(id, beforeEdit);
+    beforeEdit = undefined;
   }
   function pick(i: number) {
     if (busy || !p.clues.length) return;
+    if (editing) restoreEdit();
     id = (i + p.clues.length) % p.clues.length;
+    if (editing) beforeEdit = p.clues[id];
     cell = p.clues[id].cell ?? p.clues[id].start;
     message = "";
     closeup = sourceOverride[id] ?? "";
@@ -148,41 +186,59 @@
     closeup = sourceOverride[id] ?? "";
     message = "";
   }
-  function change(patch: Partial<Clue>, i = id) {
-    retryMessage = "";
-    lastChoice = null;
-    const before = p.clues[i];
-    const next = { ...before, uncertain: false, ...patch };
-    alternates.set(next, alternates.get(before) ?? "");
-    alternates.delete(before);
+  function replace(i: number, next: Clue) {
     const clues = p.clues.slice();
     clues[i] = next;
     p = { ...p, clues };
   }
-  function swap(i: number, text: string, uncertain = false) {
-    const previous = p.clues[i];
-    change({ text, uncertain }, i);
-    alternates.set(p.clues[i], previous.text);
-    if (!editing) lastChoice = { index: i, previous, proposal: text };
+  function change(patch: Partial<Clue>, i = id) {
+    retryMessage = "";
+    const before = p.clues[i];
+    const next = { ...before, ...patch };
+    const alternative = alternates.get(before);
+    if (alternative !== undefined) alternates.set(next, alternative);
+    if (before !== beforeEdit) alternates.delete(before);
+    replace(i, next);
+  }
+  function switchReading(text: string) {
+    const previous = p.clues[id].text;
+    change({ text, uncertain: true });
+    alternates.set(p.clues[id], previous);
+  }
+  function confirm(i: number, text: string) {
+    if (busy || !text.trim() || proof.invalid[i]) return;
+    const previous = beforeEdit ?? p.clues[i];
+    const next = issues.find((n) => n > i) ?? issues.find((n) => n !== i);
+    beforeEdit = undefined;
+    editing = false;
+    retryMessage = "";
+    const chosen = normalizeBlanks(text.trim());
+    const updated = { ...p.clues[i], text: chosen, uncertain: false };
+    const alternative = chosen === previous.text ? alternates.get(previous) : previous.text;
+    if (alternative && alternative !== chosen) alternates.set(updated, alternative);
+    replace(i, updated);
+    lastChoice = { index: i, previous };
+    if (next != null && filtered) pick(next);
   }
   function undoChoice() {
-    if (!lastChoice) return;
-    const { index, previous, proposal } = lastChoice;
-    change(previous, index);
-    alternates.set(p.clues[index], proposal);
+    if (!lastChoice || busy) return;
+    const { index, previous } = lastChoice;
+    replace(index, previous);
+    lastChoice = null;
+    pick(index);
+    if (proof.pending[index]) review();
   }
-  function done() {
+  function cancelEdit() {
     if (busy) return;
+    restoreEdit();
     editing = false;
-    if (clue && !proof.invalid[id] && clue.text.trim() && !clue.uncertain)
-      change({ text: normalizeBlanks(clue.text.trim()) });
   }
-  function nextFix() {
-    const next = proof.pending.findIndex((required, n) => required && n !== id);
-    done();
-    if (next >= 0) edit(next);
+  function saveEdit() {
+    if (clue) confirm(id, clue.text);
   }
   function restructure(next: Puzzle) {
+    beforeEdit = undefined;
+    editing = false;
     originalLayout = false;
     retryMessage = "";
     lastChoice = null;
@@ -253,28 +309,22 @@
     const targets = [...retryIds];
     try {
       const { results, notice } = await rereadClues(initial, targets, retryController.signal);
-      let added = 0,
-        choices = 0;
+      let found = 0;
       for (const { index, clue: reading } of results) {
         if (!reading.text) continue;
-        const previous = p.clues[index].text;
-        if (previous.trim() && previous !== reading.text) {
-          // Two plausible readings need a choice. Preserve the text in play.
-          alternates.set(p.clues[index], reading.text);
-          choices++;
-        } else {
-          if (!previous.trim()) added++;
-          change({ text: reading.text, uncertain: reading.uncertain }, index);
-        }
+        if (!p.clues[index].text.trim()) {
+          change({ text: reading.text, uncertain: true }, index);
+          alternates.set(p.clues[index], "");
+        } else alternates.set(p.clues[index], reading.text);
+        found++;
       }
-      scanNotice = notice || (initial.scan && initial.scan.confidence < 0.65 ? initial.notice : "");
-      retryMessage = choices
-        ? `${choices} ${choices === 1 ? "clue has" : "clues have"} another reading. Tap Use to switch.`
-        : added
-          ? `Filled ${added} missing ${added === 1 ? "clue" : "clues"}.`
-          : "No changes to the text.";
+      reviewNotice = notice;
+      if (initial.scan && initial.scan.confidence >= 0.65) scanNotice = "";
+      retryMessage = found
+        ? "Compare the new readings with the print before confirming."
+        : "No new text. Try a close-up or enter the clue by hand.";
     } catch (e) {
-      if (!retryController.signal.aborted) scanNotice = (e as Error).message;
+      if (!retryController.signal.aborted) reviewNotice = (e as Error).message;
     } finally {
       retrying = false;
       busy = false;
@@ -295,7 +345,7 @@
       closeup = url;
       change({ uncertain: true });
       const reading = await detail(file, initial, retryController.signal);
-      swap(id, reading.text, reading.uncertain);
+      switchReading(reading.text);
     } catch (e) {
       message = (e as Error).message;
     } finally {
@@ -310,7 +360,7 @@
     window.scrollTo({ top: 0 });
   }
   async function finish() {
-    if (busy || settings) return;
+    if (busy || settings || editing || !proof.ready) return;
     const chosen = displayName(player);
     if (!chosen) {
       nameField.requestName();
@@ -348,7 +398,7 @@
 </div>
 <div class="heading">
   <div>
-    <h1>{proof.ready ? "Ready to play" : proof.count ? "Finish the scan" : "Set up the grid"}</h1>
+    <h1>{proof.ready ? "Ready to play" : proof.count ? "Check the clues" : "Set up the grid"}</h1>
     <p>
       {p.cols} × {p.rows} · {p.clues.length} clues · {p.direction === "rtl"
         ? "Right to left"
@@ -358,9 +408,12 @@
   <div class="bird"><Cover index={0} /></div>
 </div>
 {#if scanNotice}<p class="error">{scanNotice}</p>{/if}
+{#if reviewNotice && proof.count && reviewNotice !== scanNotice}<p class="error">
+    {reviewNotice}
+  </p>{/if}
 <div class="names">
   <label
-    >Room name<input
+    >Puzzle name<input
       placeholder={base.title}
       maxlength="120"
       dir="auto"
@@ -389,29 +442,29 @@
       </button>
     </div>
     <div class="list">
-      {#if proof.count}
-        <p class="note required">
-          {proof.count}
-          {proof.count === 1 ? "clue needs" : "clues need"} text or a valid arrow. Tap a row to fix it.
-        </p>
-      {:else if !proof.ready}
+      {#if !proof.count && !proof.ready}
         <p class="note required">Some squares have no answer. Check the grid to continue.</p>
-      {:else if suggested.length}
+      {:else if !proof.count}
         <p class="note">
-          These clues were harder to read. Edit them if you like, or start playing now.
+          {firstFlag >= 0 ? "All flagged clues checked. " : ""}You can still edit any clue before
+          opening the room.
         </p>
-      {:else}
-        <p class="note">Tap any clue to edit it, or open your room now.</p>
       {/if}
       <div class="filters">
-        {#if issues.length}<button aria-pressed={filtered} onclick={() => (filtered = true)}>
-            {proof.count ? "Fix" : "Suggestions"} ({issues.length})
+        {#if issues.length}<button
+            aria-pressed={filtered}
+            onclick={() => {
+              filtered = true;
+              pick(current);
+            }}
+          >
+            Check ({issues.length})
           </button>{/if}
         <button
           aria-label={`All clues (${p.clues.length})`}
           aria-pressed={!filtered || !issues.length}
           onclick={() => (filtered = false)}
-          ><span>All<span class="wide-label"> clues</span> ({p.clues.length})</span></button
+          ><span>All<span class="wide-label">{" clues"}</span> ({p.clues.length})</span></button
         >
         {#if retryIds.length}
           <button
@@ -427,47 +480,62 @@
         {/if}
       </div>
       {#if retryMessage}<p class="note" role="status">{retryMessage}</p>{/if}
-      <div class="sheet rows">
-        {#each visible as i (i)}
-          {const item = $derived(p.clues[i])}
-          {const crop = $derived(item.cell !== null ? sources[item.cell] : "")}
-          {const alternative = $derived(alternates.get(item))}
-          {const parts = $derived(
-            item.cell !== null ? proof.grid.entries[item.cell]?.clues : undefined,
-          )}
-          <div class="item">
-            <button
-              class="reading"
-              disabled={busy}
-              onclick={() => edit(i)}
-              aria-label={"Edit clue " + (i + 1) + ", " + spokenClue(item.text)}
-            >
-              {#if crop}<img src={crop} alt="" />{/if}
-              <span class="result">
-                <span class="caption">
-                  {symbols[item.dir]}
-                  {item.number
-                    ? item.number + (item.dir === "down" ? " Down" : " Across")
-                    : "Clue " + (i + 1)}
-                  {#if parts && parts.length > 1}
-                    · {parts[0] === i ? "Top" : "Bottom"}{/if}
-                  · {proof.grid.words[i].length} letters
+      {#if reviewing}
+        <ClueCheck
+          clue={check}
+          index={current}
+          slot={parts && parts.length > 1 ? (parts[0] === current ? "Top" : "Bottom") : ""}
+          crop={check.cell != null ? (sources[check.cell] ?? "") : ""}
+          photo={draft.image}
+          alternative={alternates.get(check)}
+          invalid={proof.invalid[current]}
+          words={proof.grid.words[current].length}
+          position={issues.indexOf(current)}
+          count={issues.length}
+          {busy}
+          confirm={(text) => confirm(current, text)}
+          edit={() => edit(current)}
+          zoom={() => (full = (check.cell != null && sources[check.cell]) || draft.image)}
+          {move}
+        />
+      {:else}
+        <div class="sheet rows">
+          {#each all as i (i)}
+            {const item = $derived(p.clues[i])}
+            {const crop = $derived(item.cell !== null ? sources[item.cell] : "")}
+            {const slots = $derived(
+              item.cell !== null ? proof.grid.entries[item.cell]?.clues : undefined,
+            )}
+            <div class="item">
+              <button
+                class="reading"
+                disabled={busy}
+                onclick={() => edit(i)}
+                aria-label={"Edit clue " + (i + 1) + ", " + spokenClue(item.text)}
+              >
+                {#if crop}<img src={crop} alt="" />{/if}
+                <span class="result">
+                  <span class="caption">
+                    {symbols[item.dir]}
+                    {item.number
+                      ? item.number + (item.dir === "down" ? " Down" : " Across")
+                      : "Clue " + (i + 1)}
+                    {#if slots && slots.length > 1}
+                      · {slots[0] === i ? "Top" : "Bottom"}{/if}
+                    · {proof.grid.words[i].length} letters
+                    {#if proof.pending[i]}<mark>Check</mark>{/if}
+                  </span>
+                  <bdi><ClueText text={item.text || "Add missing text"} /></bdi>
+                  {#if proof.invalid[i]}<span class="issue">{proof.invalid[i]}</span>{/if}
                 </span>
-                <bdi><ClueText text={item.text || "Add missing text"} /></bdi>
-                {#if proof.invalid[i]}<span class="issue">{proof.invalid[i]}</span>{/if}
-              </span>
-              <Pencil size={16} />
-            </button>
-            {#if alternative && alternative !== item.text}
-              <button class="other" disabled={busy} onclick={() => swap(i, alternative)}>
-                <ArrowLeftRight size={15} /> Use <bdi><ClueText text={alternative} /></bdi>
+                <Pencil size={16} />
               </button>
-            {/if}
-          </div>
-        {:else}
-          <p class="note">Open the grid and tap a square to add a clue.</p>
-        {/each}
-      </div>
+            </div>
+          {:else}
+            <p class="note">Open the grid and tap a square to add a clue.</p>
+          {/each}
+        </div>
+      {/if}
     </div>
   </section>
   <section class="sheet structure">
@@ -598,9 +666,11 @@
     {/if}
   </section>
 </div>
-<div class="finish">
+<div class={["finish", { checking: reviewing && pane === "clues" && !settings }]}>
   {#if lastChoice && !busy}<div class="spread undo" role="status">
-      Updated clue {lastChoice.index + 1}<button class="text" onclick={undoChoice}>Undo</button>
+      Saved clue {lastChoice.index + 1}<button class="text" onclick={undoChoice}
+        ><Undo2 size={16} />Undo</button
+      >
     </div>{/if}
   {#if creationError}<p class="error" role="alert">{creationError}</p>{/if}
   {#if settings}
@@ -608,9 +678,16 @@
       >Apply grid <Check size={18} /></button
     >
   {:else if proof.count}
-    <button class="btn" disabled={busy} onclick={() => edit(proof.pending.indexOf(true))}
-      >Fix {proof.count} {proof.count === 1 ? "clue" : "clues"} <ArrowRight size={18} /></button
-    >
+    {#if !reviewing || pane === "grid"}
+      <button class="btn" disabled={busy} onclick={review}
+        >Check {proof.count} {proof.count === 1 ? "clue" : "clues"} <ArrowRight size={18} /></button
+      >
+    {:else}
+      <p class="remaining" role="status">
+        {proof.count}
+        {proof.count === 1 ? "clue" : "clues"} left to check before opening the room
+      </p>
+    {/if}
   {:else if !proof.ready}
     <button class="btn" disabled={busy} onclick={fixGrid}>Fix grid <Grid2X2 size={18} /></button>
   {:else}
@@ -622,7 +699,7 @@
   {/if}
 </div>
 {#if editing}
-  <Dialog title="Edit clue" close={done}>
+  <Dialog title="Edit clue" close={cancelEdit}>
     <div class="stack editor">
       <div class="spread">
         <strong>{id + 1} of {p.clues.length}</strong>
@@ -630,13 +707,13 @@
           <button
             class="icon"
             aria-label="Previous clue"
-            disabled={busy || !p.clues.length}
+            disabled={busy || dirty || !p.clues.length}
             onclick={() => pick(id - 1)}><ChevronLeft /></button
           >
           <button
             class="icon"
             aria-label="Next clue"
-            disabled={busy || !p.clues.length}
+            disabled={busy || dirty || !p.clues.length}
             onclick={() => pick(id + 1)}><ChevronRight /></button
           >
         </div>
@@ -647,6 +724,7 @@
             {#each ids as n, i (n)}
               <button
                 aria-pressed={id === n}
+                disabled={busy || dirty}
                 class={["subtle", { tab: id === n }]}
                 onclick={() => pick(n)}
                 >{p.kind === "arrowword"
@@ -683,7 +761,7 @@
             onkeydown={(event) => {
               if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
                 event.preventDefault();
-                nextFix();
+                saveEdit();
               }
             }}
             value={displayClue(clue.text)}
@@ -691,7 +769,7 @@
             disabled={busy}></textarea></label
         >
         {#if alt && alt !== clue.text}
-          <button class="alt" disabled={busy} onclick={() => swap(id, alt)}
+          <button class="alt" disabled={busy} onclick={() => switchReading(alt)}
             >Use other reading <bdi><ClueText text={alt} /></bdi></button
           >
         {/if}
@@ -757,16 +835,20 @@
           its type.
         </p>
       {/if}
-
-      <div class="line save">
-        {#if proof.pending.some((value, n) => value && n !== id)}
-          <button class="btn secondary" disabled={busy || proof.pending[id]} onclick={nextFix}
-            >Next fix <ArrowRight size={17} /></button
-          >
-        {/if}
-        <button class="btn" disabled={busy} onclick={done}>Done <Check size={17} /></button>
-      </div>
     </div>
+    {#snippet actions()}
+      <div class="line save">
+        <button class="btn secondary" disabled={busy} onclick={cancelEdit}>Cancel</button>
+        <button
+          class="btn"
+          disabled={busy || !clue?.text.trim() || !!proof.invalid[id]}
+          onclick={saveEdit}
+        >
+          {clue?.uncertain ? "Confirm clue" : "Save clue"}
+          <Check size={17} />
+        </button>
+      </div>
+    {/snippet}
   </Dialog>
 {/if}
 {#if discard}
@@ -883,23 +965,21 @@
     color: var(--error);
     font-size: 14px;
   }
-  .other {
-    font-weight: 700;
-    color: var(--action);
-    display: flex;
-    justify-content: flex-start;
-    text-align: start;
-    gap: 6px;
-    background: var(--action-soft);
-    border-radius: 8px;
-    margin: 8px 0 0 auto;
-    padding: 8px 10px;
-    min-height: 40px;
-    max-width: 100%;
+  mark {
+    background: var(--gold);
+    color: var(--ink);
+    font-size: 13px;
+    border-radius: 4px;
+    padding: 1px 4px;
   }
-  .other bdi {
+  .remaining {
+    font-weight: 650;
+    font-size: 15px;
+    padding: 6px 0;
+  }
+  .save .btn {
+    padding-inline: 6px;
     font-size: 16px;
-    overflow-wrap: anywhere;
   }
   .note {
     font-size: 15px;
@@ -1141,6 +1221,14 @@
     }
     .review {
       padding-bottom: calc(124px + env(safe-area-inset-bottom));
+    }
+    .review.on-clues:has(+ .checking) {
+      padding-bottom: 0;
+    }
+    .finish.checking {
+      position: static;
+      padding-inline: 0;
+      border-top: 0;
     }
     .reading img {
       max-width: 70px;

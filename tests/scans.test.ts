@@ -163,6 +163,25 @@ it("bounds close-ups and rereads independently of initial parts, with no extra s
   expect((await claim({ ...crossword, mode: "sheet", review: true })).status).toBe(409);
 });
 
+it.each(["crossword", "layout"] as const)(
+  "allows only one automatic %s page reread in the matching scan and shared review budget",
+  async (mode) => {
+    const { claim } = setup();
+    const scan = { ...upload(), mode, parts: 1 };
+    const review = { ...scan, review: true };
+    expect((await claim(review)).status).toBe(409);
+    expect((await claim(scan)).usage?.used).toBe(1);
+    expect(
+      (await claim({ ...review, mode: mode === "layout" ? "crossword" : "layout" })).status,
+    ).toBe(409);
+    expect(await claim(review)).toMatchObject({ status: 200, usage: { used: 1 } });
+    expect((await claim(review)).status).toBe(409);
+    expect((await claim({ ...review, part: 1 })).status).toBe(400);
+    expect((await claim({ ...review, mode: "detail" })).status).toBe(409);
+    expect((await claim({ ...review, mode: "detail", part: 1 })).status).toBe(200);
+  },
+);
+
 it("resets at midnight UTC without charging twice for a puzzle spanning the new year", async () => {
   const { t, claim } = setup();
   vi.setSystemTime(january - 10);

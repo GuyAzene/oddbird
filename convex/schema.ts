@@ -44,9 +44,11 @@ export default defineSchema({
     ),
   }).index("by_owner", ["owner"]),
   // A puzzle owns exactly one board and optional photo set. Separating those
-  // immutable documents keeps library subscriptions and activity writes small.
+  // large documents keeps library subscriptions and activity writes small.
   puzzles: defineTable({
     board: v.id("boards"),
+    // Zero until the uploader first edits the title or a definition.
+    revision: v.optional(v.number()),
     photos: v.optional(v.id("sources")),
     title: v.string(),
     rows: v.number(),

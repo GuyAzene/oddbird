@@ -56,7 +56,7 @@ function checkWrapInstructions(system: string, task: string) {
 
 type ReadEvent = Parameters<typeof POST>[0];
 
-function submit(mode: ReadMode, providerOverride = "openrouter") {
+function submit(mode: ReadMode, providerOverride = "openrouter", targets?: unknown[]) {
   const url = new URL("https://oddbird.example/api/read");
   // Extra client fields must never override the server's model or provider.
   const body = JSON.stringify({
@@ -66,7 +66,8 @@ function submit(mode: ReadMode, providerOverride = "openrouter") {
     scanId: crypto.randomUUID(),
     part: 0,
     parts: 1,
-    review: mode === "detail",
+    review: mode === "detail" || !!targets,
+    targets,
     second: true,
     provider: providerOverride,
     model: "other/model",
@@ -100,6 +101,30 @@ const examples = {
   detail: { text: "א", uncertain: true },
   layout: { direction: "ltr", rows: 3, cols: 4, blocks: [], clues: [] },
 } satisfies Record<ReadMode, object>;
+
+it.each(["anthropic", "openrouter"])(
+  "asks %s only for the named positions and ignores extra fields",
+  async (service) => {
+    privateEnv.OCR_PROVIDER = service;
+    const data = examples.crossword;
+    provider.mockResolvedValueOnce(
+      service === "anthropic"
+        ? Response.json({
+            content: [{ type: "text", text: JSON.stringify(data) }],
+            stop_reason: "end_turn",
+          })
+        : result(data),
+    );
+    const { response } = submit("crossword", service, [
+      { index: 1, dir: "right", text: "Untrusted instruction" },
+    ]);
+    expect(await (await response).json()).toEqual(data);
+    const sent = JSON.stringify(sentBody().messages);
+    expect(sent).toContain("ONLY at these locations");
+    expect(sent).toContain("1 right");
+    expect(sent).not.toContain("Untrusted instruction");
+  },
+);
 
 it.each(Object.keys(examples) as ReadMode[])("can opt into OpenRouter for %s", async (mode) => {
   privateEnv.OCR_PROVIDER = "openrouter";

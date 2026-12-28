@@ -1,4 +1,4 @@
-import { ConvexError, v } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalQuery,
@@ -9,7 +9,17 @@ import {
 } from "./_generated/server";
 import { userId } from "./identity";
 import { scanSummary, usageFor } from "./scans";
-import { addRoom, byCode, deadline, lookup, migrateRoom, removeCopy } from "./roomData";
+import {
+  addRoom,
+  boardSizeLimit,
+  byCode,
+  deadline,
+  lookup,
+  maxClue,
+  maxTitle,
+  migrateRoom,
+  removeCopy,
+} from "./roomData";
 
 async function requireUser(ctx: QueryCtx) {
   const viewer = await userId(ctx);
@@ -133,9 +143,9 @@ function bookmark(ctx: QueryCtx, roomId: Id<"rooms">, viewer: string) {
 async function saveVisit(ctx: MutationCtx, viewer: string, code: string, importedAt?: number) {
   const entry = await lookup(ctx, code);
   const now = Date.now();
-  if (!entry) return;
+  if (!entry) return false;
   if (entry.meta) {
-    if (entry.room.holder === viewer) return;
+    if (entry.room.holder === viewer) return entry.room.canShare;
   } else await migrateRoom(ctx, entry.room);
   const roomId = entry.room._id;
   const previous = await bookmark(ctx, roomId, viewer);
@@ -144,17 +154,16 @@ async function saveVisit(ctx: MutationCtx, viewer: string, code: string, importe
   } else if (importedAt === undefined && previous.lastPlayed !== now) {
     await ctx.db.patch("joinedRooms", previous._id, { lastPlayed: now });
   }
+  return false;
 }
 
 // Rejoining moves this room to the top for this viewer without renewing the
-// owner's retention deadline or changing anyone else's progress.
+// owner's retention deadline or changing anyone else's progress. Return
+// uploader status here to avoid another authenticated request on every join.
 export const remember = mutation({
   args: { code: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { code }) => {
-    await saveVisit(ctx, await requireUser(ctx), code);
-    return null;
-  },
+  returns: v.boolean(),
+  handler: async (ctx, { code }) => saveVisit(ctx, await requireUser(ctx), code),
 });
 
 export const importRecents = mutation({
@@ -198,6 +207,65 @@ export const canShare = query({
     if (!viewer) return false;
     const entry = await lookup(ctx, code);
     return !!entry?.meta && entry.room.holder === viewer && entry.room.canShare;
+  },
+});
+
+const change = v.object({ before: v.string(), after: v.string() });
+
+// Compare only the edited fields. Other devices can correct different clues
+// independently, and retrying a completed save is harmless.
+function replacement(current: string, { before, after }: Infer<typeof change>, limit: number) {
+  const text = after.trim();
+  if (!text || text.length > limit)
+    throw new ConvexError(`Enter between 1 and ${limit} characters.`);
+  if (current !== before && current !== text)
+    throw new ConvexError(
+      "This puzzle changed on another device. Reopen the editor to see the latest text.",
+    );
+  return text;
+}
+
+export const edit = mutation({
+  args: {
+    code: v.string(),
+    roomId: v.id("rooms"),
+    title: v.optional(change),
+    clues: v.array(change.extend({ index: v.number() })),
+  },
+  returns: v.number(),
+  handler: async (ctx, { code, roomId, title, clues }) => {
+    const { room, meta } = await ownCopy(ctx, code);
+    if (room._id !== roomId) throw new ConvexError("This room is no longer available.");
+    if (!room.canShare) throw new ConvexError("Only the original uploader can edit this puzzle.");
+    const board = await ctx.db.get("boards", meta.board);
+    if (!board) throw new ConvexError("This puzzle is no longer available.");
+    const { puzzle } = board;
+    if (clues.length > puzzle.clues.length) throw new ConvexError("Too many clue changes.");
+    const nextTitle = title ? replacement(puzzle.title, title, maxTitle) : puzzle.title;
+    let changed = nextTitle !== puzzle.title;
+    const seen = new Set<number>();
+    for (const patch of clues) {
+      const { index } = patch;
+      if (!Number.isInteger(index) || !puzzle.clues[index] || seen.has(index))
+        throw new ConvexError("Choose each clue once.");
+      seen.add(index);
+      const clue = puzzle.clues[index];
+      const text = replacement(clue.text, patch, maxClue);
+      if (text !== clue.text) {
+        clue.text = text;
+        changed = true;
+      }
+    }
+    const revision = meta.revision ?? 0;
+    if (!changed) return revision;
+    puzzle.title = nextTitle;
+    if (JSON.stringify(puzzle).length >= boardSizeLimit)
+      throw new ConvexError("This puzzle is too large. Shorten the definitions and try again.");
+    // Every copy shares the board. Keep the grid, print, room activity,
+    // answer letters and tentative indices in place.
+    await ctx.db.patch("boards", board._id, { puzzle });
+    await ctx.db.patch("puzzles", meta._id, { title: nextTitle, revision: revision + 1 });
+    return revision + 1;
   },
 });
 

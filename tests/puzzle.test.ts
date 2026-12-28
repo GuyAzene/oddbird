@@ -93,13 +93,18 @@ it("prevents an invalid or missing clue from passing review", () => {
   }
 });
 
-it("accepts optional readings in one action and keeps all clue paths intact", () => {
+it("requires each flagged clue to be confirmed and keeps all clue paths intact", () => {
   const p = structuredClone(sample);
   p.clues.forEach((c) => (c.uncertain = true));
   const proof = inspect(p);
-  expect(proof.ready).toBe(true);
-  expect(proof.suggestions.filter(Boolean)).toHaveLength(96);
+  expect(proof.ready).toBe(false);
+  expect(proof.count).toBe(96);
+  expect(roomPuzzle(p)).toBeNull();
+  p.clues.slice(1).forEach((c) => (c.uncertain = false));
+  expect(inspect(p).count).toBe(1);
+  expect(roomPuzzle(p)).toBeNull();
+  p.clues[0].uncertain = false;
   const room = roomPuzzle(p)!;
   expect(room.clues).toEqual(sample.clues.map((c) => ({ ...c, uncertain: false })));
-  expect(p.clues[0].uncertain).toBe(true);
+  expect(inspect(p).ready).toBe(true);
 });

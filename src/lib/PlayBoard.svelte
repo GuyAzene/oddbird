@@ -200,7 +200,8 @@
   const side = 64;
 
   // Measure the actual wrapped glyphs, including Hebrew, after fonts load
-  // and after switching from print to type. Batch reads and writes for all clues in each pass.
+  // and after switching from print to type or editing a clue. Observe only
+  // clue text so letter edits and highlights never trigger a new measurement.
   function fitClues(board: HTMLElement) {
     function fit() {
       if (!board.isConnected) return;
@@ -215,7 +216,7 @@
     const observer = new ResizeObserver(fit);
     const content = new MutationObserver(fit);
     for (const node of board.querySelectorAll(".definition"))
-      content.observe(node, { childList: true });
+      content.observe(node, { childList: true, subtree: true, characterData: true });
     observer.observe(board);
     void document.fonts.ready.then(fit);
     return () => {

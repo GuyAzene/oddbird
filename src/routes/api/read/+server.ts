@@ -2,7 +2,7 @@ import { json, error } from "@sveltejs/kit";
 import { env } from "cloudflare:workers";
 import { puzzleReader } from "../../../lib/server/ocr";
 import { claimScan, sessionCookie } from "../../../lib/server/scanAccess";
-import { validScanPart } from "../../../lib/scanQuota";
+import { validScanPart, validTargets } from "../../../lib/scanQuota";
 import type { RequestHandler } from "./$types";
 
 export const POST: RequestHandler = async ({ request, url, getClientAddress, setHeaders }) => {
@@ -20,7 +20,10 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress, set
   if (!length || length > 6500000) error(413, "Try a smaller photo.");
   if (env.IMPORTS && !(await env.IMPORTS.limit({ key: getClientAddress() })).success)
     error(429, "Too many scans. Please wait a minute and retry.");
-  const body = (await request.json().catch(() => null)) as { image?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as {
+    image?: unknown;
+    targets?: unknown;
+  } | null;
   if (
     !body ||
     !validScanPart(body) ||
@@ -28,6 +31,9 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress, set
     !/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(body.image)
   )
     error(400, "Invalid photo.");
+  const pageReview = body.review && (body.mode === "layout" || body.mode === "crossword");
+  const targets = pageReview && validTargets(body.targets) ? body.targets : undefined;
+  if (pageReview && !targets) error(400, "Choose the clues to reread.");
   const { allowed, usage } = await claimScan(cookie, body);
   if (!allowed)
     return json(
@@ -40,7 +46,9 @@ export const POST: RequestHandler = async ({ request, url, getClientAddress, set
     "x-scans-reset": String(usage.resetAt),
   });
   try {
-    const { parsed } = await reader.read(body.mode, body.image);
+    const { parsed } = targets
+      ? await reader.read(body.mode, body.image, targets)
+      : await reader.read(body.mode, body.image);
     return json(parsed);
   } catch {
     error(502, "The reader could not finish. Retake the photo or enter the missing clues.");

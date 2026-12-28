@@ -1,22 +1,24 @@
 <script lang="ts">
   import type { FunctionReturnType } from "convex/server";
-  import { Share2, Trash2, ChevronRight } from "@lucide/svelte";
+  import { Share2, Trash2, ChevronRight, Pencil } from "@lucide/svelte";
   import { api } from "../../convex/_generated/api";
   import { accountClient, failure } from "./auth";
   import Dialog from "./Dialog.svelte";
+  import EditPuzzle from "./EditPuzzle.svelte";
   import PuzzleShare from "./PuzzleShare.svelte";
 
   type Item = FunctionReturnType<typeof api.library.list>[number];
   let {
     accountId,
     items,
-    removed,
+    changed,
   }: {
     accountId: string;
     items: Item[];
-    removed: (code: string) => void;
+    changed: () => void;
   } = $props();
   let sharing = $state("");
+  let editing = $state("");
   let removing = $state.raw<Item>();
   let busy = $state(false);
   let problem = $state("");
@@ -27,7 +29,7 @@
     try {
       const client = await accountClient(accountId);
       await client.mutation(api.library.remove, { code: item.code });
-      removed(item.code);
+      changed();
       removing = undefined;
     } catch (e) {
       problem = failure(e, "Couldn’t remove this copy. Please try again.");
@@ -55,6 +57,12 @@
         {#if item.canShare}
           <button
             class="icon"
+            aria-label={"Edit puzzle " + item.title}
+            title="Edit puzzle"
+            onclick={() => (editing = item.code)}><Pencil size={18} /></button
+          >
+          <button
+            class="icon"
             aria-label={"Share puzzle " + item.title}
             title="Share a blank copy"
             onclick={() => (sharing = item.code)}><Share2 size={19} /></button
@@ -74,7 +82,16 @@
   </section>
 {/if}
 
-{#if sharing}
+{#if editing}
+  <EditPuzzle
+    code={editing}
+    {accountId}
+    close={(saved) => {
+      editing = "";
+      if (saved) changed();
+    }}
+  />
+{:else if sharing}
   <PuzzleShare code={sharing} {accountId} close={() => (sharing = "")} />
 {:else if removing}
   <Dialog

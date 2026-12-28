@@ -1,5 +1,22 @@
+import { directions, type Direction } from "./puzzle";
+
 export const scanLimit = 20;
 export const reviewLimit = 8;
+export type ReviewTarget = { index: number; dir: Direction };
+
+// Numbered clues and fallback layouts don't have individual crops. Only send
+// printed locations to the reader, never client-authored instructions.
+export function validTargets(input: unknown): input is ReviewTarget[] {
+  return (
+    Array.isArray(input) &&
+    input.length > 0 &&
+    input.length <= 192 &&
+    input.every(
+      (t) =>
+        Number.isInteger(t?.index) && t.index >= 0 && t.index <= 1600 && directions.includes(t.dir),
+    )
+  );
+}
 export type ScanUsage = { used: number; limit: number; resetAt: number };
 export type ScanPart = {
   scanId: string;
@@ -28,7 +45,11 @@ export function validScanPart(input: unknown): input is ScanPart {
     (review !== undefined && typeof review !== "boolean")
   )
     return false;
-  if (review) return (mode === "detail" || mode === "sheet") && parts === 1 && part < reviewLimit;
+  if (review) {
+    if (parts !== 1) return false;
+    if (mode === "layout" || mode === "crossword") return part === 0;
+    return (mode === "detail" || mode === "sheet") && part < reviewLimit;
+  }
   if (mode === "sheet") return parts <= maxSheets && part < parts;
   return (mode === "crossword" || mode === "layout") && parts === 1 && part === 0;
 }

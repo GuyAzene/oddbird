@@ -101,6 +101,34 @@ it("loads the account and library in one request and revokes access when deletin
   vi.clearAllTimers();
 }, 15000);
 
+it("rejects a stale editor after sign-out even while the original room is open", async () => {
+  const { t, post, signup } = setup();
+  const cookie = await signup();
+  const { user, session } = (await (
+    await t.fetch("/api/auth/get-session", { headers: { cookie } })
+  ).json()) as { user: { id: string }; session: { id: string } };
+  const account = t.withIdentity({ subject: user.id, sessionId: session.id });
+  vi.useFakeTimers();
+  const code = await account.mutation(api.rooms.create, { puzzle: mini });
+  const room = await t.query(api.rooms.open, { code });
+  if (!room) throw new Error("Missing room");
+  const editor = { code, roomId: room.roomId, clues: [] };
+  const title = { before: mini.title, after: "This week's crossword" };
+  expect(await account.mutation(api.library.edit, { ...editor, title })).toBe(1);
+  expect((await post("sign-out", {}, cookie)).ok).toBe(true);
+  await expect(
+    account.mutation(api.library.edit, {
+      ...editor,
+      title: { before: title.after, after: "After sign-out" },
+    }),
+  ).rejects.toThrow();
+  expect(await t.query(api.rooms.open, { code })).toMatchObject({
+    revision: 1,
+    puzzle: { title: title.after },
+  });
+  vi.clearAllTimers();
+});
+
 it("keeps password sign-in available while account mail is unconfigured", async () => {
   const { t, post, signup, home, inbox } = setup();
   vi.stubEnv("RESEND_API_KEY", undefined);

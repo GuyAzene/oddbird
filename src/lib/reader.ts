@@ -1,8 +1,14 @@
 import { scanImage, type ScanResult } from "./scan";
-import { readClueBatches, type CellReading } from "./batches";
+import { batchSize, readClueBatches, type CellReading } from "./batches";
 import { crossword, directions, step, type Puzzle, type Clue, type Direction } from "./puzzle";
 import { normalizeBlanks } from "./blanks";
-import { reviewLimit, ScanAccessError, type ScanPart, type ScanUsage } from "./scanQuota";
+import {
+  reviewLimit,
+  ScanAccessError,
+  type ReviewTarget,
+  type ScanPart,
+  type ScanUsage,
+} from "./scanQuota";
 
 export type Draft = {
   puzzle: Puzzle;
@@ -13,6 +19,7 @@ export type Draft = {
   original?: HTMLCanvasElement;
   // Kept only while reviewing this upload. Never part of the shared puzzle.
   request?: { scanId: string; owner: string; nextReview: number; unclaimed?: number[] };
+  autoReview?: { indices: number[]; alternatives: Record<number, string>; notice?: string };
 };
 export async function photo(file: File) {
   if (file.size > 30 * 1024 * 1024) throw new Error("Choose a photo under 30 MB.");
@@ -43,7 +50,7 @@ type Reading = {
 };
 
 async function read(
-  request: ScanPart,
+  request: ScanPart & { targets?: ReviewTarget[] },
   image: string,
   signal: AbortSignal,
   {
@@ -100,10 +107,11 @@ async function read(
 
 function readReview(
   draft: Draft,
-  mode: "sheet" | "detail",
+  mode: ScanPart["mode"],
   image: string,
   signal: AbortSignal,
   remaining = 1,
+  targets?: ReviewTarget[],
 ) {
   const request = draft.request;
   if (!request) throw new ScanAccessError(409, "No active scan. Enter this clue by hand.");
@@ -119,7 +127,7 @@ function readReview(
   // Each in-flight sheet needs a distinct number, even if its siblings finish
   // out of order. Return only the specific number the server declined.
   const part = request.unclaimed?.shift() ?? request.nextReview++;
-  return read({ owner, scanId, mode, review: true, part, parts: 1 }, image, signal, {
+  return read({ owner, scanId, mode, review: true, part, parts: 1, targets }, image, signal, {
     onUnclaimed: () => (request.unclaimed ??= []).push(part),
   });
 }
@@ -163,10 +171,13 @@ export function assemble(scan: ScanResult, reading: Reading, kind: Puzzle["kind"
   if (kind === "crossword") {
     const generated = crossword(p);
     for (const clue of generated.clues) {
-      const found = reading.clues?.find(
-        (c) => c.dir === clue.dir && (c.number === clue.number || c.start === clue.start),
+      const matches = reading.clues?.filter(
+        (c) =>
+          c.dir === clue.dir &&
+          (c.number != null ? c.number === clue.number : c.start === clue.start),
       );
-      Object.assign(clue, readClue(found?.text, found?.uncertain));
+      const found = matches?.[0];
+      Object.assign(clue, readClue(found?.text, matches?.length !== 1 || found?.uncertain));
     }
     return generated;
   }
@@ -295,15 +306,20 @@ export async function importPuzzle(
     if (!result) {
       return { ...manualDraft(source, failure, image), request };
     }
-    return {
-      puzzle: result,
-      request,
-      image,
-      original: source,
-      scan: null,
-      notice:
-        "Grid lines were unclear. Check the dimensions and clue positions, or retake the whole puzzle.",
-    };
+    return autoReview(
+      {
+        puzzle: result,
+        request,
+        image,
+        original: source,
+        scan: null,
+        notice:
+          "Grid lines were unclear. Check the dimensions and clue positions, or retake the whole puzzle.",
+      },
+      "layout",
+      status,
+      signal,
+    );
   }
   const kind =
     scan.clueCells.length && (scan.arrows?.length || scan.clueCells.length > scan.blocks.length)
@@ -335,7 +351,108 @@ export async function importPuzzle(
     notice = (e as Error).message;
   }
   signal.throwIfAborted();
-  return { puzzle: assemble(scan, reading, kind), scan, image, notice, original: source, request };
+  return autoReview(
+    { puzzle: assemble(scan, reading, kind), scan, image, notice, original: source, request },
+    kind === "arrowword" ? "sheet" : "crossword",
+    status,
+    signal,
+  );
+}
+
+// No separate crops exist for numbered clues or a grid recovered from the
+// whole page. Ask only for the flagged positions, never the first reading.
+async function rereadPage(
+  draft: Draft,
+  mode: "layout" | "crossword",
+  selected: number[],
+  signal: AbortSignal,
+) {
+  const p = draft.puzzle;
+  const targets = selected.map((i) => {
+    const clue = p.clues[i];
+    return {
+      index: mode === "crossword" ? clue.number! : (clue.cell ?? clue.start),
+      dir: clue.dir,
+    };
+  });
+  const fresh = await readReview(draft, mode, draft.image, signal, 1, targets);
+  if (
+    fresh.direction !== p.direction ||
+    (mode === "layout" &&
+      (fresh.rows !== p.rows ||
+        fresh.cols !== p.cols ||
+        !Array.isArray(fresh.blocks) ||
+        fresh.blocks.length !== p.blocks.length ||
+        !p.blocks.every((index) => fresh.blocks!.includes(index))))
+  )
+    throw new Error(
+      "The second reading found a different grid. Check the clues against the photo.",
+    );
+
+  const rows = Array.isArray(fresh.clues) ? fresh.clues : [];
+  const results = selected.map((index, i) => {
+    const { dir, index: position } = targets[i];
+    const original = p.clues[index];
+    const matches = rows.filter(
+      (row) =>
+        row?.dir === dir &&
+        (mode === "crossword"
+          ? row.number === position
+          : original.cell === null
+            ? row.cell === -1 && row.start === position
+            : row.cell === position),
+    );
+    const match = matches.length === 1 ? matches[0] : undefined;
+    const valid = match && (mode === "crossword" || match.start === original.start);
+    return { index, clue: readClue(valid ? match.text : "") };
+  });
+  return { results, notice: "" };
+}
+
+async function autoReview(
+  draft: Draft,
+  mode: "sheet" | "crossword" | "layout",
+  status: (text: string) => void,
+  signal: AbortSignal,
+) {
+  const { clues } = draft.puzzle;
+  // Never resubmit an entire blank or failed scan.
+  if (!clues.some((c) => c.text)) return draft;
+
+  const indices = clues.flatMap((c, i) => (c.uncertain || !c.text ? [i] : []));
+  if (!indices.length) return draft;
+  // Preserve the first reading and all flags, even if both passes agree.
+  // A bent arrow can share cell and direction with another printed clue.
+  // Do not request a page target that could match either of the two.
+  const selected = indices
+    .filter(
+      (i) =>
+        mode !== "layout" ||
+        clues[i].cell === null ||
+        !clues.some((c, j) => i !== j && c.cell === clues[i].cell && c.dir === clues[i].dir),
+    )
+    .slice(0, batchSize * reviewLimit);
+  const alternatives: Record<number, string> = {};
+  draft.autoReview = { indices, alternatives };
+  if (!selected.length) return draft;
+  status(`Rechecking ${selected.length} flagged ${selected.length === 1 ? "clue" : "clues"}…`);
+  try {
+    const reread =
+      mode === "sheet"
+        ? await rereadClues(draft, selected, signal)
+        : await rereadPage(draft, mode, selected, signal);
+    signal.throwIfAborted();
+    for (const { index, clue } of reread.results) {
+      if (clue.text) alternatives[index] = clue.text;
+    }
+    if (reread.notice) draft.autoReview.notice = reread.notice;
+    else if (Object.keys(alternatives).length < indices.length)
+      draft.autoReview.notice = "Some clues couldn’t be rechecked. Compare them with the photo.";
+  } catch (e) {
+    signal.throwIfAborted();
+    draft.autoReview.notice = (e as Error).message;
+  }
+  return draft;
 }
 
 // Retry only the original printed slots chosen in review. The caller only

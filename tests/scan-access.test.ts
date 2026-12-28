@@ -93,10 +93,29 @@ it.each([
   { parts: 0 },
   { mode: "detail" },
   { review: "false" },
+  { review: true, mode: "crossword", parts: 1 },
+  { review: true, mode: "layout", parts: 1, targets: [] },
+  { review: true, mode: "layout", parts: 1, targets: [{ index: 1601, dir: "left" }] },
+  { review: true, mode: "crossword", parts: 1, targets: [{ index: 1, dir: "outside" }] },
+  { review: true, mode: "crossword", parts: 1, targets: [null] },
 ])("doesn't spend quota or read a malformed submission %j", async (change) => {
   await expect(submit(change).response).rejects.toMatchObject({ status: 400 });
   expect(convex).not.toHaveBeenCalled();
   expect(read).not.toHaveBeenCalled();
+});
+
+it("keeps targeted full-page reread locations out of the Convex quota ledger", async () => {
+  convex.mockResolvedValueOnce(Response.json(usage));
+  const targets = [{ index: 7, dir: "left" }];
+  const { response } = submit({ mode: "crossword", parts: 1, review: true, targets });
+  expect((await response).status).toBe(200);
+  expect(read).toHaveBeenCalledWith("crossword", image, targets);
+  expect(JSON.parse(convex.mock.calls[0][1]?.body as string)).toEqual({
+    ...scan,
+    mode: "crossword",
+    parts: 1,
+    review: true,
+  });
 });
 
 it("continues an authorized scan after a month rolls over", async () => {

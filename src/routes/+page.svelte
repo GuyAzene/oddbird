@@ -423,7 +423,7 @@
       </p>
     {:else if account}
       {#key account.id}
-        <Library accountId={account.id} {items} removed={refreshHome} />
+        <Library accountId={account.id} {items} changed={refreshHome} />
       {/key}
     {/if}
     {#if historyError}<p role="alert" class="error">{historyError}</p>{/if}
@@ -552,7 +552,8 @@
         </button>
         <p class="privacy">
           {#if data.readerName}
-            We send the page or clue images to {data.readerName} to read the puzzle.
+            {data.readerName} reads the page or clue images. Flagged clues get a second look as part of
+            this scan.
           {:else}
             Automatic reading is unavailable. You can enter clues by hand.
           {/if}
@@ -576,8 +577,10 @@
   <Dialog title="How to play" close={() => show(null)}>
     <div class="stack">
       <p>
-        Choose <b>Scan a puzzle</b> to bring in your own crossword or arrowword. Open a room as soon as
-        the grid is ready. You can edit any clue before you start.
+        Choose <b>Scan a puzzle</b> to bring in your own crossword or arrowword. Oddbird rereads
+        unclear clues. Confirm each flagged clue against the print before you open the room. You can
+        change the puzzle name or fix a clue later with the pencil in your room or in
+        <b>My puzzles</b>.
       </p>
       <h3>Follow the arrow</h3>
       <p>
@@ -596,7 +599,7 @@
       </p>
       <p>
         Join by code without an account. Sign in to scan up to {scanLimit} puzzles each month. A scan
-        stays available for 14 days after the latest edit across copies.
+        stays available for 14 days after the latest letter change across copies.
       </p>
       <button class="btn" onclick={() => show(null)}>Got it</button>
     </div>

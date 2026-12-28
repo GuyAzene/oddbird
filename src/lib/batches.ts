@@ -19,7 +19,7 @@ type Label = Omit<Tile, "crop">;
 
 type Selection = ReadonlyMap<number, ReadonlySet<number>>;
 
-const batchSize = 24;
+export const batchSize = 24;
 const concurrency = 4;
 
 // Build one sheet at a time. Discard pixel buffers before waiting on network

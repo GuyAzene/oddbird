@@ -6,6 +6,7 @@ import {
   OPENROUTER_MODEL,
 } from "$app/env/private";
 import { recognizeWithAnthropic, recognizeWithOpenRouter, type ReadMode } from "./vision";
+import type { ReviewTarget } from "../scanQuota";
 
 // Pick one recipient before accepting a scan. Never send a failed request to a second service.
 export function puzzleReader() {
@@ -15,8 +16,8 @@ export function puzzleReader() {
       if (!key) return null;
       return {
         name: "Anthropic",
-        read: (mode: ReadMode, image: string) =>
-          recognizeWithAnthropic(key, mode, image, ANTHROPIC_MODEL),
+        read: (mode: ReadMode, image: string, targets?: ReviewTarget[]) =>
+          recognizeWithAnthropic(key, mode, image, ANTHROPIC_MODEL, targets),
       };
     }
     case "openrouter": {
@@ -24,8 +25,8 @@ export function puzzleReader() {
       if (!key) return null;
       return {
         name: "OpenRouter",
-        read: (mode: ReadMode, image: string) =>
-          recognizeWithOpenRouter(key, mode, image, OPENROUTER_MODEL),
+        read: (mode: ReadMode, image: string, targets?: ReviewTarget[]) =>
+          recognizeWithOpenRouter(key, mode, image, OPENROUTER_MODEL, targets),
       };
     }
     default:

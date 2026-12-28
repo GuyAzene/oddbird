@@ -136,10 +136,12 @@ it.each([
   expect(draft.clues[1]).toMatchObject({ text: "נפרד", uncertain: false });
 });
 
-it("suggests a check for unresolved hyphens without guessing or blocking play", () => {
+it("requires review for unresolved hyphens without guessing", () => {
   const draft = assemble(scan, reading(["פר- חים", "בית-\nספר"]), "arrowword");
   expect(draft.clues.map((c) => c.text)).toEqual(["פר- חים", "בית-ספר"]);
-  expect(inspect(draft)).toMatchObject({ ready: true, suggestions: [true, true] });
+  expect(inspect(draft)).toMatchObject({ ready: false, pending: [true, true] });
+  expect(roomPuzzle(draft)).toBeNull();
+  draft.clues.forEach((c) => (c.uncertain = false));
   expect(roomPuzzle(draft)?.clues[0].text).toBe("פר- חים");
 });
 
@@ -192,8 +194,8 @@ it("reproduces the original two-reader baseline for the research comparison", ()
   );
   expect(puzzle.clues.map((c) => c.text)).toEqual(["this __ thing", "Bottom"]);
   expect(alternatives).toEqual(["this thing", ""]);
-  expect(inspect(puzzle).ready).toBe(true);
-  expect(roomPuzzle(puzzle)?.clues.every((c) => !c.uncertain)).toBe(true);
+  expect(inspect(puzzle).ready).toBe(false);
+  expect(roomPuzzle(puzzle)).toBeNull();
   const missing = combineReadings(scan, "arrowword", reading(["hi", ""]), reading(["hi", ""]));
   expect(roomPuzzle(missing.puzzle)).toBeNull();
 });

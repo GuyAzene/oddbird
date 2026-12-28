@@ -1,7 +1,7 @@
 import { getFunctionName } from "convex/server";
 import { convexToJson } from "convex/values";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { connectRoom, type Session } from "../src/lib/realtime";
+import { connectRoom, openEditor, type Session } from "../src/lib/realtime";
 
 // Exercise the actual Convex HTTP encoding and cancellation without network I/O.
 const live = vi.hoisted(() => ({
@@ -20,6 +20,13 @@ vi.mock("convex/browser", async (importOriginal) => ({
 }));
 
 const preview = { "0": "data:image/jpeg;base64,/9j/2Q==" };
+const board = {
+  puzzle: { rows: 1, cols: 3, blocks: [], clues: [], title: "Puzzle", sources: preview },
+  roomId: "room-id",
+  puzzleId: "puzzle-id",
+  revision: 2,
+  groups: [["2", "3"], ["4"], ["page"]],
+};
 const http = vi.fn<typeof fetch>();
 const publish = vi.fn();
 const report = vi.fn();
@@ -51,11 +58,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   vi.stubGlobal("fetch", http);
-  live.query.mockResolvedValue({
-    puzzle: { rows: 1, cols: 3, blocks: [], clues: [], title: "Puzzle", sources: preview },
-    roomId: "room-id",
-    groups: [["2", "3"], ["4"], ["page"]],
-  });
+  live.query.mockResolvedValue(board);
   session = await connectRoom("https://test.convex.cloud", "abcdef", "חן", publish, report);
 });
 
@@ -150,4 +153,70 @@ it("cancels all pending photo requests when closing and rejects later requests",
   await expect(session.loadPhotos(["2"])).rejects.toThrow();
   expect(http).toHaveBeenCalledTimes(2);
   for (const [, options] of http.mock.calls) expect(options?.signal?.aborted).toBe(true);
+});
+
+it("reads the library editor without joining or eagerly loading photos", async () => {
+  const controller = new AbortController();
+  http.mockResolvedValueOnce(Response.json({ status: "success", value: convexToJson(board) }));
+  const source = await openEditor("https://test.convex.cloud", "ABCDEF", controller.signal);
+  expect(source).toMatchObject({ puzzle: board.puzzle, roomId: board.roomId });
+  expect(await source.loadPhotos(["0"])).toEqual(preview);
+  expect(http).toHaveBeenCalledOnce();
+  const body = http.mock.calls[0][1]?.body;
+  expect(typeof body === "string" ? JSON.parse(body) : null).toMatchObject({
+    path: "rooms:open",
+    args: [{ code: "ABCDEF" }],
+  });
+  expect(live.mutation).toHaveBeenCalledOnce(); // only the existing session's pulse
+  stall();
+  const pending = source.loadPhotos(["4"]);
+  controller.abort();
+  await expect(pending).rejects.toThrow();
+  expect(http.mock.calls[1][1]?.signal?.aborted).toBe(true);
+});
+
+it("reloads only newer text, retaining letters, flags and print groups through racing edits", async () => {
+  const subscriptions = new Map(
+    live.onUpdate.mock.calls.map(([ref, , update]) => [getFunctionName(ref), update]),
+  );
+  const revision = subscriptions.get("rooms:revision");
+  const play = subscriptions.get("rooms:play");
+  const players = subscriptions.get("rooms:players");
+  revision(2);
+  revision(1);
+  players([]);
+  play({ cells: " A" });
+  play({ cells: " A B", tentative: [1] });
+  expect(live.query).toHaveBeenCalledOnce();
+  http.mockResolvedValueOnce(response("4"));
+  await session.loadPhotos(["4"]);
+
+  let release!: (value: typeof board) => void;
+  live.query.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+  revision(3);
+  const changed = {
+    ...board,
+    revision: 4,
+    puzzle: { ...board.puzzle, title: "Corrected", clues: [{ text: "Corrected clue" }] },
+  };
+  live.query.mockResolvedValueOnce(changed);
+  revision(4);
+  await vi.advanceTimersByTimeAsync(0);
+  release({ ...board, revision: 3 });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(publish.mock.lastCall?.[0]).toMatchObject({
+    letters: { 1: "A", 2: "B" },
+    tentative: [1],
+    puzzle: changed.puzzle,
+  });
+  expect(await session.loadPhotos(["4"])).toMatchObject({ "4": uri("4") });
+  expect(http).toHaveBeenCalledOnce();
+  live.query.mockResolvedValueOnce({ ...board, revision: 5, roomId: "reused-code" });
+  revision(5);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(publish).toHaveBeenCalledTimes(3);
+  session.close();
+  revision(6);
+  expect(live.query).toHaveBeenCalledTimes(4);
+  expect(report).not.toHaveBeenCalled();
 });

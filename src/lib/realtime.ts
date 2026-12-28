@@ -23,6 +23,7 @@ export type Room = {
 
 export type Session = {
   readonly id: string;
+  readonly roomId: OpenRoom["roomId"];
   readonly photoKeys: string[];
   loadPhotos: (keys: string[]) => Promise<Record<string, string>>;
   write: (cell: number, value: string) => Promise<void>;
@@ -138,6 +139,28 @@ function roomPhotos(url: string, code: string, { puzzle, roomId, groups }: OpenR
   }
 
   return { photoKeys, loadPhotos, cancel: () => session.abort() };
+}
+
+export type EditorSource = Pick<Session, "roomId" | "photoKeys" | "loadPhotos"> & {
+  puzzle: Puzzle;
+};
+
+// Opening the library editor doesn't join the room, start a heartbeat or
+// download all the photos. An editor in a room reuses its existing session.
+export async function openEditor(
+  url: string,
+  code: string,
+  signal: AbortSignal,
+): Promise<EditorSource> {
+  const client = new ConvexHttpClient(url, {
+    fetch: (resource, options) => fetch(resource, { ...options, signal }),
+  });
+  const grid = await client.query(api.rooms.open, { code });
+  signal.throwIfAborted();
+  if (!grid) throw new ConvexError("This puzzle is no longer available.");
+  const { photoKeys, loadPhotos, cancel } = roomPhotos(url, code, grid);
+  signal.addEventListener("abort", cancel, { once: true });
+  return { puzzle: grid.puzzle, roomId: grid.roomId, photoKeys, loadPhotos };
 }
 
 function secret() {
@@ -290,21 +313,21 @@ export async function connectRoom(
     throw new Error(message(error));
   }
 
-  const { puzzle } = opened;
   const photos = roomPhotos(url, room.code, opened);
   const play = { ...room, roomId: opened.roomId };
   let heartbeat: ReturnType<typeof setTimeout> | undefined;
   let cached = false;
 
-  // Each pair starts with fresh values. Leave the last rendered board in
-  // place until both queries have reported, and ignore late, detached events.
+  // Leave the last board in place until both play queries have reported.
+  // Reload the board separately only when the uploader edits its contents.
   function watch() {
     let players: Player[] | undefined;
     let letters: Room["letters"] | undefined;
     let tentative: number[] = [];
     let active = true;
     const publish = () => {
-      if (active && letters && players) onRoom({ ...room, puzzle, letters, players, tentative });
+      if (active && letters && players)
+        onRoom({ ...room, puzzle: opened.puzzle, letters, players, tentative });
     };
     const report = (error: unknown) => {
       if (active) onError(message(error));
@@ -339,12 +362,38 @@ export async function connectRoom(
       },
       report,
     );
+    const unwatchRevision = opened.puzzleId
+      ? client.onUpdate(
+          api.rooms.revision,
+          { puzzleId: opened.puzzleId },
+          (revision) => {
+            if (!active || revision === null || revision <= opened.revision) return;
+            void client
+              .query(api.rooms.open, room)
+              .then((next) => {
+                if (
+                  !active ||
+                  !next ||
+                  next.roomId !== opened.roomId ||
+                  next.revision < revision ||
+                  next.revision <= opened.revision
+                )
+                  return;
+                opened = next;
+                publish();
+              })
+              .catch(report);
+          },
+          report,
+        )
+      : undefined;
     return {
       publish,
       stop() {
         active = false;
         unwatchLetters();
         unwatchPlayers();
+        unwatchRevision?.();
       },
     };
   }
@@ -437,6 +486,7 @@ export async function connectRoom(
     get id() {
       return id;
     },
+    roomId: opened.roomId,
     photoKeys: photos.photoKeys,
     loadPhotos: photos.loadPhotos,
     write(cell, input) {
