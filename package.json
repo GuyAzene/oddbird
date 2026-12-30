@@ -27,7 +27,8 @@
     "@fontsource-variable/karla": "^5.3.1",
     "@lucide/svelte": "^1.96.0",
     "better-auth": "1.7.32",
-    "convex": "^1.52.0"
+    "convex": "^1.52.0",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",

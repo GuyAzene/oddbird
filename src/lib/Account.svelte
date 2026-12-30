@@ -192,7 +192,7 @@
         </p>
         <p>
           {mode === "forgot" ? "Reset links last 30 minutes." : "Magic links last 10 minutes."}
-          {#if scanning}After sign-in, you can choose your photo.{/if}
+          {#if scanning}After sign-in, choose a photo or PDF.{/if}
         </p>
         <button class="btn" onclick={close}>Done</button>
         <button class="text" onclick={() => switchTo(step)}>Didn’t get a link? Try again</button>
@@ -243,7 +243,7 @@
         {#if mode === "forgot"}
           <p>
             We’ll email you a link to set a password.{#if scanning}
-              You can pick your photo after signing in.{/if}
+              You can pick a photo or PDF after signing in.{/if}
           </p>
         {:else if initialError && error === undefined}
           <p class="error" role="alert">{initialError}</p>
@@ -251,7 +251,7 @@
           <p class="notice" role="status">{initialNotice}</p>
         {:else}
           <p class="intro">
-            {#if scanning}{scanLimit} scans a month. Pick your photo next.
+            {#if scanning}{scanLimit} scans a month. Pick a photo or PDF next.
             {:else if destination.startsWith("/share/")}Save a blank copy of this puzzle to play in
               your own room.
             {:else if destination.startsWith("/room/")}Return to this room on any device.

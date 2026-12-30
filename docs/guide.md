@@ -39,7 +39,9 @@ Choose **Save image** in Map at any time to export a PNG. Arrowwords include the
 
 ## Scanning a puzzle
 
-Crop away personal details and include every edge of the grid. Oddbird sends the page or clue images to the configured OCR provider. Each upload gets a fresh reading. You can enter clues by hand if automatic reading is unavailable.
+Take a photo or choose an image or PDF up to 30 MB. Include the whole grid and its clues on one page. Crop away personal details before scanning. Oddbird sends the page or clue images to the configured OCR provider. Each upload gets a fresh reading. You can enter clues by hand if automatic reading is unavailable.
+
+For a PDF, browse with the arrows or type a page number. Check the preview and choose **Scan page**. Only the selected page enters the scanner. Previewing pages uses no scans, and the PDF stays on your device. For a password-protected PDF, use an unlocked copy or a screenshot.
 
 1. **Check** shows flagged clues one at a time. Oddbird automatically rereads flagged text. Compare each clue with the print, even if both readings agree. A failed reread leaves the first version available.
 2. If the readings differ, look at the highlighted text. Choose **Use first**, **Use second** or **Edit clue** to type a correction or add a close-up. **Undo** reopens the last choice.

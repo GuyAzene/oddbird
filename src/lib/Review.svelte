@@ -476,7 +476,7 @@
   <div class="line">
     <button class="subtle" onclick={() => (full = draft.image)}><Image size={17} />Original</button>
     <button class="subtle" disabled={busy} onclick={onUpload}
-      ><RefreshCw size={16} />New photo</button
+      ><RefreshCw size={16} />New scan</button
     >
   </div>
 </div>
@@ -562,7 +562,7 @@
             class="retry"
             disabled={busy}
             onclick={retryClues}
-            aria-label={`Reread ${retryIds.length} ${retryIds.length === 1 ? "clue" : "clues"} from photo`}
+            aria-label={`Reread ${retryIds.length} ${retryIds.length === 1 ? "clue" : "clues"} from original`}
           >
             {#if retrying}<LoaderCircle size={15} class="spin" />Reading…{:else}<RefreshCw
                 size={15}
@@ -728,7 +728,7 @@
               replaced.
             {:else}Tap the opposite corner.{/if}
             {#if !draft.scan && tool === "picture"}
-              Use a photo cropped to the grid.{/if}
+              Use an image cropped to the grid.{/if}
           </p>
           <button class="text" onclick={() => (tool = null)}>Cancel</button>
         </div>
@@ -943,7 +943,7 @@
             title="View original"
           >
             <img src={closeup || tile || draft.image} alt="Original print" />
-            <span>View photo</span>
+            <span>View original</span>
           </button>
         {/if}
         {#if clue.cell === null}<strong

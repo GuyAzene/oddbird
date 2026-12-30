@@ -9,6 +9,7 @@ node_modules/
 build/
 .DS_Store
 output/
+static/pdfjs/
 .playwright-cli/
 .vitest/
 .cloudflare/

@@ -31,12 +31,14 @@ export type Draft = {
   request?: { scanId: string; owner: string; nextReview: number; unclaimed?: number[] };
   autoReview?: { indices: number[]; alternatives: Record<number, string>; notice?: string };
 };
+export const maxUploadBytes = 30 * 1024 * 1024;
+export const scanEdge = 2200;
 export async function photo(file: File) {
-  if (file.size > 30 * 1024 * 1024) throw new Error("Choose a photo under 30 MB.");
+  if (file.size > maxUploadBytes) throw new Error("Choose a photo up to 30 MB.");
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error("Choose a readable JPEG, PNG or WebP image.");
   });
-  const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, scanEdge / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -292,12 +294,12 @@ export function manualDraft(
     needsGrid: true,
     notice:
       (failure || "We couldn’t find the grid.") +
-      " Retake the whole page or set the grid size and type from your photo.",
+      " Try a clearer image or set the grid size and enter the clues by hand.",
   };
 }
 
 export async function importPuzzle(
-  file: File,
+  file: File | HTMLCanvasElement,
   status: (text: string) => void,
   signal: AbortSignal,
   owner: string,
@@ -305,7 +307,9 @@ export async function importPuzzle(
 ): Promise<Draft> {
   if (!owner) throw new ScanAccessError(401, "Sign in to scan a puzzle.");
   status("Finding grid lines and arrows…");
-  const source = await photo(file);
+  // A PDF preview already has a full-resolution canvas. Keep the original
+  // pixels for grid detection and crops without another JPEG round trip.
+  const source = "getContext" in file ? file : await photo(file);
   signal.throwIfAborted();
   const image = source.toDataURL("image/jpeg", 0.9);
   const scan = scanImage(source.getContext("2d")!.getImageData(0, 0, source.width, source.height));
@@ -315,7 +319,7 @@ export async function importPuzzle(
     return read({ ...upload, mode, part, parts }, jpeg, signal, { onUsage });
   }
   if (!scan || scan.rows > 40 || scan.cols > 40) {
-    status("Looking for the puzzle in the photo…");
+    status("Looking for the puzzle on the page…");
     let result: Puzzle | undefined | null;
     let failure = "";
     try {
@@ -347,7 +351,7 @@ export async function importPuzzle(
     scan.arrows?.length || scan.clueCells.length > scan.blocks.length ? "arrowword" : "crossword";
   let notice =
     scan.confidence < 0.65
-      ? "Some lines were faint. Check the size or upload a clearer photo."
+      ? "Some lines were faint. Check the size or upload a clearer image."
       : "";
   let reading: Reading = {};
   try {
@@ -406,7 +410,7 @@ async function rereadPage(
         !p.blocks.every((index) => fresh.blocks!.includes(index))))
   )
     throw new Error(
-      "The second reading found a different grid. Check the clues against the photo.",
+      "The second reading found a different grid. Check the clues against the original.",
     );
 
   const rows = Array.isArray(fresh.clues) ? fresh.clues : [];
@@ -469,7 +473,7 @@ async function autoReview(
     }
     if (reread.notice) draft.autoReview.notice = reread.notice;
     else if (Object.keys(alternatives).length < indices.length)
-      draft.autoReview.notice = "Some clues couldn’t be rechecked. Compare them with the photo.";
+      draft.autoReview.notice = "Some clues couldn’t be rechecked. Compare them with the original.";
   } catch (e) {
     signal.throwIfAborted();
     draft.autoReview.notice = (e as Error).message;

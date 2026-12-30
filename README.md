@@ -1,6 +1,6 @@
 # Oddbird
 
-I built Oddbird so my friends and I could solve our newspaper’s weekly Hebrew arrowword together. Photograph a crossword or arrowword, check the clues and share a private link. Friends can join without an account and see each letter as you type.
+I built Oddbird so my friends and I could solve our newspaper’s weekly Hebrew arrowword together. Start with a photo or PDF of a crossword or arrowword, check the clues and share a private link. Friends can join without an account and see each letter as you type.
 
 [Open Oddbird](https://oddbird.azene.co/) · [Try it locally](#run-locally) · [Player guide](docs/guide.md) · [Architecture](docs/architecture.md)
 

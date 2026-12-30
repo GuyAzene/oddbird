@@ -27,6 +27,8 @@ flowchart LR
 
 ## From photo to room
 
+For a PDF, the browser loads a local copy of PDF.js on demand. The [page picker](../src/lib/PdfPicker.svelte) renders one page at a time and releases the PDF worker when closed. The [renderer](../src/lib/pdf.ts) preserves the native resolution of a single scanned image where possible and caps the longest edge at 2,200 pixels. Only the confirmed canvas enters the same grid detection and OCR path as a photo.
+
 ### Finding the grid
 
 The browser detects grid lines in narrow strips to follow the curve of a photographed page. It estimates dimensions, blocks, clue cells and answer directions. Physical coordinates always start at the upper left, even for right-to-left Hebrew. A bent arrow stores the first letter's location separately from the direction of the rest of the word.

@@ -27,6 +27,8 @@
   import Cover from "../lib/Cover.svelte";
   import Welcome from "../lib/Welcome.svelte";
   import Dialog from "../lib/Dialog.svelte";
+  import PdfPicker from "../lib/PdfPicker.svelte";
+  import { isPdf } from "../lib/pdf";
   import Review from "../lib/Review.svelte";
   import type { Puzzle } from "../lib/puzzle";
   import { createRoom, activeRooms } from "../lib/realtime";
@@ -45,6 +47,7 @@
   let { data }: PageProps = $props();
   type Modal =
     | "upload"
+    | "pdf"
     | "join"
     | "help"
     | "profile"
@@ -94,6 +97,7 @@
   let scanOwner: string | undefined;
   let draft = $state.raw<Draft | null>(null);
   let unreadable = $state.raw<HTMLCanvasElement>();
+  let pdfFile = $state.raw<File>();
   let fileInput = $state<HTMLInputElement>();
   let busy = $state(false),
     dragging = $state(false);
@@ -145,6 +149,7 @@
     window.addEventListener("focus", refresh);
     window.addEventListener("storage", changed);
     return () => {
+      active?.abort();
       window.removeEventListener("focus", refresh);
       window.removeEventListener("storage", changed);
     };
@@ -185,6 +190,7 @@
     const resumeScan = untrack(() => modal === "auth" && destination === "/?scan=1" && !!id);
     if (loadedAccount !== undefined && !(resume && untrack(() => modal === "join"))) {
       active?.abort();
+      pdfFile = undefined;
       draft = null;
       unreadable = undefined;
       modal = resumeScan ? "upload" : null;
@@ -232,6 +238,7 @@
   function show(next: Modal) {
     if (busy) return;
     active?.abort();
+    pdfFile = undefined;
     // The Worker may already have counted an upload whose response was cancelled.
     if (modal === "reading" && !next) void refreshHome();
     unreadable = undefined;
@@ -284,9 +291,16 @@
       busy = false;
     }
   }
-  async function upload(file?: File) {
+  async function upload(file?: File | HTMLCanvasElement) {
     if (!file || busy) return;
     if (!account || remaining <= 0) return show("upload");
+    if (file instanceof File && isPdf(file)) {
+      show("pdf");
+      scanOwner = account.id;
+      pdfFile = file;
+      return;
+    }
+    if (modal === "pdf" && scanOwner !== account.id) return show("upload");
     scanOwner = account.id;
     show("reading");
     const op = new AbortController();
@@ -318,7 +332,7 @@
         } else if (e.status !== 429) error = e.message;
         return;
       }
-      const original = await photo(file).catch(() => undefined);
+      const original = file instanceof File ? await photo(file).catch(() => undefined) : file;
       if (!op.signal.aborted) {
         show("upload");
         unreadable = original;
@@ -485,7 +499,12 @@
 </main>
 
 {#if account}
-  <input bind:this={fileInput} type="file" accept="image/*" onchange={chooseFile} />
+  <input
+    bind:this={fileInput}
+    type="file"
+    accept="image/*,application/pdf,.pdf"
+    onchange={chooseFile}
+  />
   <input
     bind:this={camera}
     type="file"
@@ -535,6 +554,15 @@
         ? "This sign-in link expired or was already used. Request a new one."
         : ""}
   />
+{:else if modal === "pdf" && pdfFile && account}
+  <PdfPicker
+    file={pdfFile}
+    scan={upload}
+    close={(message) => {
+      show("upload");
+      error = message ?? "";
+    }}
+  />
 {:else if modal === "upload" && account}
   <Dialog title={remaining ? "Scan a puzzle" : "Monthly limit reached"} close={() => show(null)}>
     <div class="stack">
@@ -558,8 +586,8 @@
           {#if resets}<span>Resets {resets}</span>{/if}
         </div>
         <p>
-          Fit the whole puzzle and its clues in the frame. Each photo counts once when reading
-          starts, even if you cancel.
+          Include the whole grid and its clues. A photo or selected PDF page counts once when
+          reading starts, even if you cancel.
         </p>
         <button class="btn camera" onclick={() => camera?.click()}
           ><Camera size={21} />Take a photo</button
@@ -578,10 +606,8 @@
             void upload(e.dataTransfer?.files[0]);
           }}
         >
-          <Images size={28} /><strong
-            >Choose a photo <span class="desktop">or drop it here</span></strong
-          >
-          <span>JPEG, PNG or WebP · up to 30 MB</span>
+          <Images size={28} /><strong>Choose a photo or PDF</strong>
+          <span><span class="desktop">Or drop a file here · </span>Up to 30 MB</span>
         </button>
         <p class="privacy">
           {#if data.readerName}
@@ -594,7 +620,7 @@
         </p>
         {#if error}<div class="error" role="alert">{error}</div>{/if}
         {#if unreadable}<button class="btn secondary" onclick={transcribe}
-            >Transcribe this photo by hand</button
+            >Transcribe this page by hand</button
           >{/if}
       {/if}
     </div>
@@ -610,9 +636,9 @@
   <Dialog title="How to play" close={() => show(null)}>
     <div class="stack">
       <p>
-        Choose <b>Scan a puzzle</b> to bring in your own crossword or arrowword. Oddbird rereads
-        unclear clues. Confirm each flagged clue against the print before you open the room. You can
-        change the puzzle name or fix a clue later with the pencil in your room or in
+        Choose <b>Scan a puzzle</b> to open a photo or PDF of your crossword or arrowword. Oddbird
+        rereads unclear clues. Confirm each flagged clue against the print before you open the room.
+        You can change the puzzle name or fix a clue later with the pencil in your room or in
         <b>My puzzles</b>.
       </p>
       <h3>Follow the arrow</h3>
