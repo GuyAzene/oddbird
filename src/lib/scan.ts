@@ -1,4 +1,4 @@
-import type { Direction } from "./puzzle";
+import type { Direction, Picture } from "./puzzle";
 
 /** All positions use the original image's pixel coordinates, regardless of script. */
 export type Bounds = { x: number; y: number; width: number; height: number };
@@ -10,6 +10,7 @@ export type ScanResult = {
   cells?: Bounds[];
   clueCells: number[];
   blocks: number[];
+  pictures?: Picture[];
   arrows?: Arrow[];
   direction: "rtl" | "ltr";
   /** Fraction of grid-line segments found. This does not measure OCR quality. */
@@ -192,8 +193,8 @@ function interior(gray: Uint8Array, stride: number, box: Bounds) {
   const histogram = new Uint32Array(256);
   let count = 0;
   let darkestLowerPixel = 255;
-  for (let y = Math.ceil(box.y + box.height * 0.28); y < box.y + box.height * 0.72; y++) {
-    for (let x = Math.ceil(box.x + box.width * 0.28); x < box.x + box.width * 0.72; x++) {
+  for (let y = Math.ceil(box.y + box.height * 0.3); y < box.y + box.height * 0.7; y++) {
+    for (let x = Math.ceil(box.x + box.width * 0.3); x < box.x + box.width * 0.7; x++) {
       const pixel = gray[y * stride + x];
       histogram[pixel]++;
       if (y >= box.y + box.height * 0.5) darkestLowerPixel = Math.min(darkestLowerPixel, pixel);
@@ -208,10 +209,100 @@ function interior(gray: Uint8Array, stride: number, box: Bounds) {
   return { paper, ink: darkestLowerPixel < paper - 32 ? ink / count : 0 };
 }
 
+// A picture erases several adjacent line segments. Check each expected
+// internal border for a dark ridge that continues along most of the edge.
+// Give a tilted line a little room to drift within the square.
+function ruled(gray: Uint8Array, stride: number, box: Bounds, vertical: boolean) {
+  const origin = box.y * stride + box.x;
+  const along = vertical ? stride : 1;
+  const across = vertical ? 1 : stride;
+  const length = vertical ? box.height : box.width;
+  const radius = Math.max(2, Math.round((vertical ? box.width : box.height) * 0.045));
+  const hits = new Uint8Array(radius * 2 + 1);
+  const ridge = new Uint8Array(hits.length + 2);
+  for (let sample = 2; sample < 22; sample++) {
+    const start = origin + Math.floor((sample * length) / 24) * along;
+    for (let offset = -radius; offset <= radius; offset++) {
+      const i = start + offset * across;
+      const a = gray[i - radius * across];
+      const b = gray[i + radius * across];
+      const contrast = Math.min(a, b) + 0.25 * Math.abs(a - b) - gray[i];
+      ridge[offset + radius + 1] = contrast >= 21 ? 1 : 0;
+    }
+    // A real line stays within a pixel of the same offset for at least 13
+    // of 20 samples. Texture elsewhere along the boundary doesn't count.
+    for (let i = 0; i < hits.length; i++) {
+      hits[i] += ridge[i] | ridge[i + 1] | ridge[i + 2];
+      if (hits[i] >= 13) return true;
+    }
+  }
+  return false;
+}
+
+// Reject a plain white cutout or a solid group of black crossword blocks.
+function hasDetail(gray: Uint8Array, stride: number, cells: Bounds[], region: number[]) {
+  const shades = new Uint32Array(256);
+  for (const i of region) {
+    const box = cells[i];
+    for (let y = 1; y <= 8; y++) {
+      const row = (box.y + Math.floor((y * box.height) / 9)) * stride;
+      for (let x = 1; x <= 8; x++) shades[gray[row + box.x + Math.floor((x * box.width) / 9)]]++;
+    }
+  }
+  function percentile(fraction: number) {
+    let remaining = region.length * 64 * fraction;
+    for (let i = 0; i < shades.length; i++) {
+      remaining -= shades[i];
+      if (remaining <= 0) return i;
+    }
+    return 255;
+  }
+  return percentile(0.95) - percentile(0.05) > 48;
+}
+
+function findPictures(gray: Uint8Array, stride: number, cols: number, cells: Bounds[]) {
+  const pictures: Picture[] = [];
+  const covered = new Set<number>();
+  const left = cells.map((box, i) => i % cols !== 0 && !ruled(gray, stride, box, true));
+  const top = cells.map((box, i) => i >= cols && !ruled(gray, stride, box, false));
+  const visited = new Set<number>();
+  // Flood across missing edges. Each component starts at its first square
+  // in reading order. Require a full rectangle at least two squares per side.
+  for (let cell = 0; cell < cells.length; cell++) {
+    if (visited.has(cell) || (!left[cell + 1] && !top[cell + cols])) continue;
+    const region = [cell];
+    visited.add(cell);
+    let minCol = cell % cols;
+    let maxCol = minCol;
+    let bottom = cell;
+    for (const i of region) {
+      minCol = Math.min(minCol, i % cols);
+      maxCol = Math.max(maxCol, i % cols);
+      bottom = Math.max(bottom, i);
+      if (left[i]) visit(i - 1);
+      if (top[i]) visit(i - cols);
+      if (left[i + 1]) visit(i + 1);
+      if (top[i + cols]) visit(i + cols);
+    }
+    function visit(i: number) {
+      if (visited.has(i)) return;
+      visited.add(i);
+      region.push(i);
+    }
+    const width = maxCol - minCol + 1;
+    const rows = Math.floor(bottom / cols) - Math.floor(cell / cols) + 1;
+    if (width < 2 || rows < 2 || width * rows !== region.length) continue;
+    if (!hasDetail(gray, stride, cells, region)) continue;
+    pictures.push({ cell, rows, cols: width });
+    for (const i of region) covered.add(i);
+  }
+  return { pictures, covered };
+}
+
 // Look just inside the answer cell at its shared edge with a clue. The
 // coordinate u is distance into the square, v is position along the edge.
-// An elbow has most of its ink parallel to the edge. The sparse tail points
-// away from the arrowhead, so the sign of the skew identifies the turn.
+// The stem of a bent arrow is closer to the edge than its tip. Their
+// relative positions along the edge tell us which way the arrow bends.
 function arrowAtEdge(
   gray: Uint8Array,
   stride: number,
@@ -244,10 +335,11 @@ function arrowAtEdge(
   const v = mark.reduce((s, p) => s + p.v, 0) / mark.length;
   const depth = mark.reduce((s, p) => s + (p.u - u) ** 2, 0);
   const span = mark.reduce((s, p) => s + (p.v - v) ** 2, 0);
+  if (span < depth * 0.15) return; // A thin line along the outer frame.
   if (span < 1.6 * depth) return side;
-  const skew = mark.reduce((s, p) => s + (p.v - v) ** 3, 0);
-  if (horizontal) return skew > 0 ? "up" : "down";
-  return skew > 0 ? "left" : "right";
+  const bend = mark.reduce((s, p) => s + (p.v - v) * (u - p.u), 0);
+  if (horizontal) return bend > 0 ? "up" : "down";
+  return bend > 0 ? "left" : "right";
 }
 
 function findArrows(
@@ -324,7 +416,12 @@ export function scanImage({ width, height, data }: ImageData): ScanResult | null
     if (center.paper < 95) blocks.push(i);
     else if (center.ink > 0.025) clueCells.push(i);
   }
-  const arrows = findArrows(gray, width, cols, cells, clueCells, blocks, paper);
+  const { pictures, covered } = findPictures(gray, width, cols, cells);
+  const clues = clueCells.filter((i) => !covered.has(i));
+  const solid = blocks.filter((i) => !covered.has(i));
+  // A picture can have arrows anywhere on its perimeter. Keep the edge
+  // square as the arrow's origin, even when the arrow immediately bends.
+  const arrows = findArrows(gray, width, cols, cells, [...clues, ...covered], solid, paper);
   const left = arrows.filter((a) => a.dir === "left").length;
   const right = arrows.filter((a) => a.dir === "right").length;
   const confidence = Math.min(
@@ -337,8 +434,9 @@ export function scanImage({ width, height, data }: ImageData): ScanResult | null
     cols,
     cells,
     bounds,
-    clueCells,
-    blocks,
+    clueCells: clues,
+    blocks: solid,
+    ...(pictures.length && { pictures }),
     confidence,
     direction: left > right ? "rtl" : "ltr",
     arrows,

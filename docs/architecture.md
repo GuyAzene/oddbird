@@ -33,6 +33,8 @@ The browser detects grid lines in narrow strips to follow the curve of a photogr
 
 For arrowwords, the browser adjusts contrast and packs 24 labeled clue crops per sheet. An unclear divider keeps both clues together in a single crop. Up to four sheets run in parallel, so a 96-clue page typically takes four requests. Numbered crosswords and uncertain layouts use a full page instead.
 
+The browser looks for rectangles of at least 2 × 2 squares with missing internal lines and photographic detail. A picture occupies the entire rectangle. Arrows can leave its edges, and the uploader checks each one. The same grid rules keep those squares out of answer paths and the server’s writable cells.
+
 ### Sign-in and account data
 
 Scanning requires a signed-in account. [Auth return paths](../src/lib/authReturn.ts) let sign-in and magic links resume the scanner, room or shared puzzle. Guests can join a room directly.
@@ -85,7 +87,7 @@ For example, one local run of [the benchmark](../scripts/benchmark-io.mjs) with 
 
 ## Loading and measuring photos
 
-Arrowwords normally keep a JPEG per clue cell. Numbered crosswords and unmatched grids keep a scaled page. Very low-resolution or oversized sets can fall back to text only.
+Arrowwords normally keep a JPEG per clue cell. Numbered crosswords and unmatched grids keep a scaled page. Low-resolution or oversized sets can omit optional print crops. Each picture needs one continuous JPEG even when it has several arrows. The board loads these pictures together in a separate group so playing with typed clues can skip the rest of the print.
 
 Opening a room reads the board and a list of available crops. The board can include the first clue’s JPEG up to 8 KiB. Convex [File Storage](https://docs.convex.dev/file-storage/store-files) holds the remaining JPEGs in up to eight groups. Each group keeps the exact bytes from the upload. A complete newspaper page loads only when opened.
 

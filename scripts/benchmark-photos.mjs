@@ -35,7 +35,7 @@ for (const name of ["REFERENCE_SCREEN", "REFERENCE_PRINT"]) {
 // Reuse the app's exact crop and JPEG settings, without a browser or OCR calls.
 registerHooks({
   resolve(id, ctx, next) {
-    return next(id === "./scan" ? "./scan.ts" : id, ctx);
+    return next(id === "./scan" || id === "./puzzle" ? id + ".ts" : id, ctx);
   },
 });
 const { sourcesFor } = await import("../src/lib/sources.ts");

@@ -1,6 +1,6 @@
 import { arrowHead, startsFor } from "./arrows";
 import { displayClue } from "./blanks";
-import { gridFor, type Puzzle } from "./puzzle";
+import { gridFor, pictureKey, type Puzzle } from "./puzzle";
 
 const rule = "#55475b";
 
@@ -44,8 +44,8 @@ function definition(ctx: CanvasRenderingContext2D, text: string, height: number,
   });
 }
 
-async function printedClues(puzzle: Puzzle) {
-  const photos = new Map<number, HTMLImageElement>();
+async function printImages(puzzle: Puzzle) {
+  const photos = new Map<string, HTMLImageElement>();
   await Promise.all(
     Object.entries(puzzle.sources ?? {}).map(async ([key, url]) => {
       // Never embed a full-page scan or fetch an external resource.
@@ -54,7 +54,7 @@ async function printedClues(puzzle: Puzzle) {
       image.src = url;
       try {
         await image.decode();
-        photos.set(Number(key), image);
+        photos.set(key, image);
       } catch {
         // Leave this cell in typed mode if its crop is damaged.
       }
@@ -72,7 +72,7 @@ export async function puzzleImage(
 ): Promise<Blob> {
   const grid = gridFor(puzzle);
   const starts = startsFor(puzzle, grid);
-  const [photos] = await Promise.all([printedClues(puzzle), document.fonts.ready]);
+  const [photos] = await Promise.all([printImages(puzzle), document.fonts.ready]);
   const theme = getComputedStyle(document.documentElement);
   const ink = theme.getPropertyValue("--ink");
   const clue = theme.getPropertyValue("--clue");
@@ -114,7 +114,7 @@ export async function puzzleImage(
       ctx.save();
       ctx.translate((cell % puzzle.cols) * 100, Math.floor(cell / puzzle.cols) * 100);
       ctx.fillStyle = ink;
-      const photo = photos.get(cell);
+      const photo = photos.get(String(cell));
       if (blocked) ctx.fillRect(0, 0, 100, 100);
       else if (clues.length && photo) ctx.drawImage(photo, 0, 0, 100, 100);
       else if (clues.length) {
@@ -160,6 +160,19 @@ export async function puzzleImage(
     ctx.fillStyle = rule;
     for (let x = 100; x < width; x += 100) ctx.fillRect(x - 0.6, 0, 1.2, height);
     for (let y = 100; y < height; y += 100) ctx.fillRect(0, y - 0.6, width, 1.2);
+    // Cover the interior rules with a single crop. A missing picture would
+    // remove a clue, so never offer an incomplete export in either view.
+    for (const picture of puzzle.pictures ?? []) {
+      const image = photos.get(pictureKey(picture));
+      if (!image) throw new Error("The puzzle picture is unavailable.");
+      ctx.drawImage(
+        image,
+        (picture.cell % puzzle.cols) * 100 + 0.6,
+        Math.floor(picture.cell / puzzle.cols) * 100 + 0.6,
+        picture.cols * 100 - 1.2,
+        picture.rows * 100 - 1.2,
+      );
+    }
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = ink;
     ctx.strokeRect(0, 0, width, height);

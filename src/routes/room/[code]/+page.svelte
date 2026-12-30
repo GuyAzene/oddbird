@@ -2,7 +2,7 @@
   import { beforeNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
   import { PUBLIC_CONVEX_URL } from "$app/env/public";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import {
     ChevronLeft,
     ChevronRight,
@@ -44,7 +44,17 @@
   import ClueText from "../../../lib/ClueText.svelte";
   import Keys from "../../../lib/Keyboard.svelte";
   import PlayBoard from "../../../lib/PlayBoard.svelte";
-  import { crossingClue, gridFor, symbols } from "../../../lib/puzzle";
+  import {
+    crossingClue,
+    gridFor,
+    pictureAt,
+    pictureCells,
+    pictureKey,
+    pictureLabel,
+    symbols,
+    type Picture,
+    type Puzzle,
+  } from "../../../lib/puzzle";
   import { connectRoom, type Session, type Room } from "../../../lib/realtime";
   import {
     activateProfile,
@@ -106,25 +116,48 @@
   let loadingPrint = $state(false);
   let photos = $state.raw<Record<string, string>>({});
   let sourceFailed = $state(false);
+  let picturesFailed = $state(false);
+  let expandedPicture = $state.raw<Picture>();
   let visibility = $state<DocumentVisibilityState>();
   const thumbnailFits = new MediaQuery("(min-height: 520px)");
   const photoKeys = $derived(session?.photoKeys ?? []);
+  const pictureKeys = $derived(puzzle?.pictures?.map(pictureKey) ?? []);
   const crops = $derived(
-    puzzle?.kind === "arrowword" ? photoKeys.filter((key) => key !== "page") : [],
+    puzzle?.kind === "arrowword" ? photoKeys.filter((key) => /^\d+$/.test(key)) : [],
   );
-  const displayPuzzle = $derived(puzzle && { ...puzzle, sources: showPrint ? photos : undefined });
+  // Pictures are part of the grid even in Type mode. Only clue text changes
+  // when the player toggles Print.
+  const displayPuzzle = $derived.by(() => {
+    if (!puzzle) return;
+    let sources: Puzzle["sources"];
+    if (showPrint) sources = photos;
+    else if (pictureKeys.length) {
+      sources = {};
+      for (const key of pictureKeys) if (photos[key]) sources[key] = photos[key];
+    }
+    return { ...puzzle, sources };
+  });
   let credited = $state(false);
   const grid = $derived(puzzle ? gridFor(puzzle) : null);
   const filled = $derived(Object.keys(room?.letters ?? {}).length);
   const progress = $derived(grid?.total ? Math.floor((filled * 100) / grid.total) : 0);
   const active = $derived(puzzle?.clues[clue]);
+  const activePicture = $derived(puzzle && pictureAt(puzzle, active?.cell ?? null));
   const sourceKey = $derived.by(() => {
+    if (activePicture) return pictureKey(activePicture);
     const cell = active?.cell;
     if (cell != null && crops.includes(String(cell))) return String(cell);
     return photoKeys.includes("page") ? "page" : null;
   });
   const hasThumbnail = $derived(!!sourceKey && sourceKey !== "page");
   const source = $derived(sourceKey ? photos[sourceKey] : undefined);
+  const previewKey = $derived(expandedPicture ? pictureKey(expandedPicture) : sourceKey);
+  const preview = $derived(previewKey ? photos[previewKey] : undefined);
+  const pictureClues = $derived(
+    expandedPicture && puzzle && grid
+      ? pictureCells(expandedPicture, puzzle.cols).flatMap((cell) => grid.entries[cell].clues)
+      : [],
+  );
   const path = $derived(grid?.words[clue] ?? []);
   const tentative = $derived(new Set(room?.tentative));
   const marked = $derived(tentative.has(clue));
@@ -277,6 +310,8 @@
           photos = {};
           showPrint = false;
           loadingPrint = false;
+          picturesFailed = false;
+          expandedPicture = undefined;
           modal = null;
           error = "This room expired or its owner removed it.";
         },
@@ -306,7 +341,13 @@
   function reveal() {
     if (!play || !puzzle || selected < 0) return;
     const cols = puzzle.cols;
-    const cells = active?.cell != null ? [active.cell, ...path] : path.length ? path : [selected];
+    const cells = activePicture
+      ? [...pictureCells(activePicture, cols), ...path]
+      : active?.cell != null
+        ? [active.cell, ...path]
+        : path.length
+          ? path
+          : [selected];
     function target(length: number, offset: number, axis: (i: number) => number) {
       const coords = cells.map(axis);
       const lo = Math.min(...coords) * cellSize;
@@ -411,10 +452,23 @@
     if (keys.some((key) => !photos[key])) throw new Error("Missing print");
   }
 
+  // One request per visible visit. Other print downloads may populate photos
+  // while this is in flight, and must not trigger another request or a retry loop.
+  function preparePictures() {
+    const current = session;
+    if (!current || !pictureKeys.length || visibility !== "visible") return;
+    const missing = pictureKeys.filter((key) => !untrack(() => photos[key]));
+    if (!missing.length) return;
+    picturesFailed = false;
+    void readPhotos(current, missing).catch(() => {
+      if (current === session) picturesFailed = true;
+    });
+  }
+
   function prepareThumbnail() {
     const current = session;
     const key = sourceKey;
-    if (!current || !key || !hasThumbnail || source || loadingPrint) return;
+    if (!current || !key || activePicture || !hasThumbnail || source || loadingPrint) return;
     if (visibility !== "visible" || !thumbnailFits.current || overview || modal) return;
     if (showing && phone.current) return;
     // Let fast navigation settle. A missed preview can be retried by tapping the icon.
@@ -424,18 +478,19 @@
     return () => clearTimeout(timer);
   }
 
-  async function openSource() {
+  async function openSource(picture?: Picture) {
     const current = session;
-    const key = sourceKey;
+    const key = picture ? pictureKey(picture) : sourceKey;
     if (!current || !key) return;
+    expandedPicture = picture;
     sourceZoom = 1;
     sourceFailed = false;
     modal = "source";
-    if (source) return;
+    if (photos[key]) return;
     try {
       await readPhotos(current, [key]);
     } catch {
-      if (current === session && key === sourceKey) sourceFailed = true;
+      if (current === session && key === previewKey) sourceFailed = true;
     }
   }
 
@@ -464,10 +519,15 @@
   }
 
   async function saveImage() {
-    if (!displayPuzzle || !room || exporting || loadingPrint) return;
+    const current = session;
+    if (!displayPuzzle || !room || !current || exporting || loadingPrint) return;
     exporting = true;
+    error = "";
     const title = displayPuzzle.title;
     try {
+      const missing = pictureKeys.filter((key) => !photos[key]);
+      if (missing.length) await readPhotos(current, missing);
+      if (current !== session || stopped) return;
       const png = await puzzleImage(displayPuzzle, room.letters, credited ? byline : undefined);
       const filename = (title.replace(/[\\/:*?"<>|]/g, "-").trim() || "Oddbird") + ".png";
       const file = new File([png], filename, { type: "image/png" });
@@ -707,6 +767,7 @@
           bind:clientHeight={height}
           aria-label="Puzzle"
           {@attach track}
+          {@attach preparePictures}
         >
           <div class="canvas">
             <PlayBoard
@@ -723,6 +784,8 @@
               {cellSize}
               {overview}
               {touchKeys}
+              openPicture={openSource}
+              {picturesFailed}
               onFocus={wake}
             />
           </div>
@@ -763,9 +826,9 @@
               {/if}
               {#if sourceKey}<button
                   class={["icon", { thumbnail: hasThumbnail }]}
-                  aria-label="View original print"
-                  title="View original print"
-                  onclick={openSource}
+                  aria-label={activePicture ? "Enlarge picture" : "View original print"}
+                  title={activePicture ? "Enlarge picture" : "View original print"}
+                  onclick={() => openSource(activePicture)}
                   {@attach prepareThumbnail}
                 >
                   {#if hasThumbnail && thumbnailFits.current && source}
@@ -940,27 +1003,51 @@
       {#if !account}<SignupPrompt signup={() => (modal = "signup")} />{/if}
     </form>
   </Dialog>
-{:else if modal === "source" && sourceKey}
-  <Dialog title="Original print" wide={sourceKey === "page"} close={() => (modal = null)}>
+{:else if modal === "source" && previewKey && puzzle}
+  {const title = $derived(
+    expandedPicture ? pictureLabel(puzzle, expandedPicture) : "Original print",
+  )}
+  <Dialog {title} wide={previewKey === "page"} close={() => (modal = null)}>
     <div class="stack">
-      {#if source}
+      {#if preview}
         <div class="source">
-          <img src={source} style:width={sourceZoom * 100 + "%"} alt="Original printed clue" />
+          <img src={preview} style:width={sourceZoom * 100 + "%"} alt={title} />
         </div>
         <label class="line"
           >Zoom<input type="range" min="1" max="4" step=".25" bind:value={sourceZoom} /></label
         >
       {:else if sourceFailed}
-        <p role="alert">Couldn’t load the original print.</p>
-        <button class="btn" onclick={openSource}>Try again</button>
+        <p role="alert">Couldn’t load the {expandedPicture ? "picture" : "original print"}.</p>
+        <button class="btn" onclick={() => openSource(expandedPicture)}>Try again</button>
       {:else}
-        <p class="line" role="status"><LoaderCircle class="spin" size={18} /> Loading print…</p>
+        <p class="line" role="status">
+          <LoaderCircle class="spin" size={18} /> Loading {expandedPicture ? "picture" : "print"}…
+        </p>
       {/if}
-      <h3 dir="auto"><ClueText text={active?.text ?? ""} /></h3>
-      {#if canShare && account && session}
-        <button class="btn secondary" onclick={() => (modal = "edit")}>
-          <Pencil size={16} />Edit clue
-        </button>
+      {#if expandedPicture}
+        {#each pictureClues as id (id)}
+          {const item = $derived(puzzle.clues[id])}
+          {const length = $derived(grid?.words[id]?.length)}
+          <button
+            class="btn secondary picture-answer"
+            onclick={() => {
+              modal = null;
+              pick(id);
+            }}
+          >
+            <b>{symbols[item.dir]} {item.number ?? id + 1}</b>
+            {#if tentative.has(id)}<b class="question" aria-label="Tentative">?</b>{/if}
+            <span>· {length} {length === 1 ? "letter" : "letters"}</span>
+            <ChevronRight size={18} />
+          </button>
+        {/each}
+      {:else}
+        <h3 dir="auto"><ClueText text={active?.text ?? ""} /></h3>
+        {#if canShare && account && session}
+          <button class="btn secondary" onclick={() => (modal = "edit")}>
+            <Pencil size={16} />Edit clue
+          </button>
+        {/if}
       {/if}
     </div>
   </Dialog>
@@ -1542,6 +1629,9 @@
   }
   .source img {
     display: block;
+  }
+  .picture-answer span {
+    margin-right: auto;
   }
   .error {
     padding: 2px 12px;

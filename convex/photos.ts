@@ -56,10 +56,20 @@ export async function storePhotos(ctx: MutationCtx, images: Images, first: numbe
     data && Base64.byteLength(data) <= 8192
       ? { key, bytes: Base64.toByteArray(data).slice().buffer }
       : undefined;
-  const keys = Object.keys(images).filter((k) => k !== "page" && k !== preview?.key);
-  const size = Math.ceil(keys.length / (maxGroups - Number(!!images.page)));
+  // The board needs its pictures even in typed mode. Fetch them together
+  // without pulling in a batch of printed text or a full crossword page.
+  const pictures: string[] = [];
+  const keys: string[] = [];
+  for (const k of Object.keys(images)) {
+    if (k === "page" || k === preview?.key) continue;
+    (k.startsWith("pic") ? pictures : keys).push(k);
+  }
+  const size = Math.ceil(
+    keys.length / (maxGroups - Number(!!images.page) - Number(!!pictures.length)),
+  );
   const batches: string[][] = [];
   for (let i = 0; i < keys.length; i += size) batches.push(keys.slice(i, i + size));
+  if (pictures.length) batches.push(pictures);
   if (images.page) batches.push(["page"]);
   const groups = await Promise.all(
     batches.map(async (keys) => ({

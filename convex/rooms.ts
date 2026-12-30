@@ -15,7 +15,7 @@ import { bindMember, findPlayer, nextMove, requireMember } from "./members";
 import { jpeg, maxGroups, readGroups, storePhotos } from "./photos";
 import { answerLetter, editAnswer, markClue, type AnswerState } from "../src/lib/answer";
 import { displayName, nameError } from "../src/lib/displayName";
-import { directions, gridFor, step } from "../src/lib/puzzle";
+import { directions, gridFor, pictureAt, pictureCells, pictureKey, step } from "../src/lib/puzzle";
 import { userId } from "./identity";
 import {
   addPuzzle,
@@ -57,6 +57,25 @@ function validate({ sources, ...p }: Puzzle) {
   const hidden = new Set(p.blocks);
   if (p.blocks.some((cell) => !inside(p, cell)))
     throw new ConvexError("A block is outside the grid.");
+  // Validate each span before enumerating its squares. A picture can own a
+  // clue at its edge, but cannot overlap another picture or a black square.
+  for (const pic of p.pictures ?? []) {
+    if (
+      !inside(p, pic.cell) ||
+      !Number.isInteger(pic.cols) ||
+      pic.cols < 1 ||
+      pic.cols + (pic.cell % p.cols) > p.cols ||
+      !Number.isInteger(pic.rows) ||
+      pic.rows < 1 ||
+      pic.rows + Math.floor(pic.cell / p.cols) > p.rows
+    )
+      throw new ConvexError("A picture is outside the grid.");
+    for (const cell of pictureCells(pic, p.cols)) {
+      if (hidden.has(cell)) throw new ConvexError("Pictures and blocks cannot overlap.");
+      hidden.add(cell);
+    }
+    if (!sources?.[pictureKey(pic)]) throw new ConvexError("A puzzle picture is missing.");
+  }
   for (const clue of p.clues) {
     if (clue.cell !== null) {
       if (!inside(p, clue.cell) || p.blocks.includes(clue.cell)) {
@@ -104,7 +123,10 @@ function validateImport(p: Puzzle, sources: Record<string, string>) {
     throw new ConvexError("Each open cell must belong to an answer.");
   }
 
-  const cells = new Set(p.clues.flatMap((c) => (c.cell === null ? [] : [String(c.cell)])));
+  const cells = new Set(
+    p.clues.flatMap((c) => (c.cell === null || pictureAt(p, c.cell) ? [] : [String(c.cell)])),
+  );
+  for (const pic of p.pictures ?? []) cells.add(pictureKey(pic));
   let total = 0;
   for (const [key, url] of Object.entries(sources)) {
     total += url.length;

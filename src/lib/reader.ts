@@ -1,6 +1,16 @@
 import { scanImage, type ScanResult } from "./scan";
 import { batchSize, readClueBatches, type CellReading } from "./batches";
-import { crossword, directions, step, type Puzzle, type Clue, type Direction } from "./puzzle";
+import {
+  crossword,
+  directions,
+  pictureAt,
+  pictureCells,
+  pictureLabel,
+  step,
+  type Puzzle,
+  type Clue,
+  type Direction,
+} from "./puzzle";
 import { normalizeBlanks } from "./blanks";
 import {
   reviewLimit,
@@ -165,6 +175,7 @@ export function assemble(scan: ScanResult, reading: Reading, kind: Puzzle["kind"
     cols,
     kind,
     blocks,
+    ...(scan.pictures?.length && { pictures: scan.pictures }),
     clues: [],
   };
   const across = direction === "rtl" ? "left" : "right";
@@ -182,6 +193,9 @@ export function assemble(scan: ScanResult, reading: Reading, kind: Puzzle["kind"
     return generated;
   }
   const occupied = new Set([...blocks, ...scan.clueCells]);
+  for (const pic of p.pictures ?? []) {
+    for (const cell of pictureCells(pic, cols)) occupied.add(cell);
+  }
   for (const cell of scan.clueCells) {
     const hit = reading.cells?.find((item) => item.id === cell);
     const texts = Array.isArray(hit?.clues) ? hit.clues : [];
@@ -210,6 +224,14 @@ export function assemble(scan: ScanResult, reading: Reading, kind: Puzzle["kind"
           arrows.length > 2,
       });
     }
+  }
+  // A photograph can have several outgoing arrows, or simply illustrate
+  // a clue printed elsewhere. Keep the actual edge square for each arrow.
+  // The picture itself is the clue. Never try to OCR or solve it.
+  for (const arrow of scan.arrows ?? []) {
+    const pic = pictureAt(p, arrow.cell);
+    if (!pic) continue;
+    p.clues.push({ ...arrow, text: pictureLabel(p, pic), uncertain: true });
   }
   return p;
 }
@@ -322,9 +344,7 @@ export async function importPuzzle(
     );
   }
   const kind =
-    scan.clueCells.length && (scan.arrows?.length || scan.clueCells.length > scan.blocks.length)
-      ? "arrowword"
-      : "crossword";
+    scan.arrows?.length || scan.clueCells.length > scan.blocks.length ? "arrowword" : "crossword";
   let notice =
     scan.confidence < 0.65
       ? "Some lines were faint. Check the size or upload a clearer photo."
@@ -417,9 +437,11 @@ async function autoReview(
 ) {
   const { clues } = draft.puzzle;
   // Never resubmit an entire blank or failed scan.
-  if (!clues.some((c) => c.text)) return draft;
+  if (!clues.some((c) => c.text && !pictureAt(draft.puzzle, c.cell))) return draft;
 
-  const indices = clues.flatMap((c, i) => (c.uncertain || !c.text ? [i] : []));
+  const indices = clues.flatMap((c, i) =>
+    (c.uncertain || !c.text) && !pictureAt(draft.puzzle, c.cell) ? [i] : [],
+  );
   if (!indices.length) return draft;
   // Preserve the first reading and all flags, even if both passes agree.
   // A bent arrow can share cell and direction with another printed clue.
@@ -464,7 +486,7 @@ export async function rereadClues(draft: Draft, ids: number[], signal: AbortSign
   const selected = new Map<number, Set<number>>();
   for (const index of ids) {
     const cell = puzzle.clues[index].cell;
-    if (cell === null) continue;
+    if (cell === null || pictureAt(puzzle, cell)) continue;
     const slot = puzzle.clues[index - 1]?.cell === cell ? 1 : 0;
     const slots = selected.get(cell) ?? new Set<number>();
     slots.add(slot);

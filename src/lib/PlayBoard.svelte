@@ -1,12 +1,17 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { LoaderCircle, RotateCw, ZoomIn } from "@lucide/svelte";
   import {
     crossingClue,
     directions,
     gridFor,
     opposite,
+    pictureAt,
+    pictureKey,
+    pictureLabel,
     step,
     symbols,
+    type Picture,
     type Puzzle,
     type Direction,
   } from "./puzzle";
@@ -29,6 +34,8 @@
     cellSize,
     touchKeys,
     overview,
+    openPicture,
+    picturesFailed,
     onFocus,
   }: {
     puzzle: Puzzle;
@@ -43,6 +50,8 @@
     cellSize: number;
     touchKeys: boolean;
     overview: boolean;
+    openPicture: (picture: Picture) => void;
+    picturesFailed: boolean;
     onFocus: () => void;
   } = $props();
 
@@ -194,6 +203,7 @@
   }
 
   const starts = $derived(startsFor(puzzle, grid));
+  const activePicture = $derived(pictureAt(puzzle, puzzle.clues[clue]?.cell ?? null));
 
   // Lay out the grid at one readable size. Scaling the result keeps line breaks
   // stable, even in Map, without remeasuring every definition on every pinch.
@@ -285,7 +295,32 @@
   >
     {#each grid.entries as entry, cell (cell)}
       {#if entry.blocked}
-        <div class="square blocked"></div>
+        {const picture = $derived(pictureAt(puzzle, cell))}
+        {#if !picture}
+          <div class="square blocked"></div>
+        {:else if picture.cell === cell}
+          {const image = $derived(puzzle.sources?.[pictureKey(picture)])}
+          {const title = $derived(pictureLabel(puzzle, picture))}
+          <button
+            type="button"
+            class={["square picture", { current: !overview && activePicture === picture }]}
+            style:grid-column={"span " + picture.cols}
+            style:grid-row={"span " + picture.rows}
+            {title}
+            aria-label={(picturesFailed && !image ? "Retry " : "Enlarge ") + title}
+            aria-busy={!image && !picturesFailed}
+            onclick={() => openPicture(picture)}
+          >
+            {#if image}
+              <img src={image} alt="" draggable="false" />
+              {#if !overview}<span class="magnify"><ZoomIn size={16} /></span>{/if}
+            {:else if picturesFailed}
+              <RotateCw size={24} /> Retry
+            {:else}
+              <LoaderCircle class="spin" size={24} />
+            {/if}
+          </button>
+        {/if}
       {:else if entry.clues.length}
         <div class={["square clues", { scanned: puzzle.sources?.[cell] }]}>
           {#if puzzle.sources?.[cell]}
@@ -348,14 +383,19 @@
                   {/if}
                 </g>
               </svg>
-              {#if arrow.tag && tentative.has(id)}
-                <span
-                  class="arrow-tag"
-                  data-tag={id}
-                  aria-hidden="true"
-                  style:left={arrow.tag.x + "%"}
-                  style:top={arrow.tag.y + "%"}>?</span
-                >
+              {#if tentative.has(id)}
+                <!-- A picture has no individual clue box to tint. Keep a bent
+                     arrow visible and mark the corner closest to its tip. -->
+                {#if arrow.tag || pictureAt(puzzle, puzzle.clues[id].cell)}
+                  <span
+                    class="arrow-tag"
+                    data-tag={id}
+                    aria-hidden="true"
+                    style:left={(arrow.tag?.x ?? (arrow.x + arrow.tipX < 50 ? 16 : 84)) + "%"}
+                    style:top={(arrow.tag?.y ?? (arrow.y + arrow.tipY < 50 ? 16 : 84)) + "%"}
+                    >?</span
+                  >
+                {/if}
               {/if}
             {:else if tentative.has(id)}
               <span
@@ -441,6 +481,34 @@
   }
   .blocked {
     background: var(--ink);
+  }
+  .picture {
+    position: relative;
+    background: var(--wash);
+    cursor: zoom-in;
+    font-weight: 700;
+    outline-offset: -3px;
+  }
+  .picture.current {
+    outline: 4px solid var(--coral);
+    outline-offset: -4px;
+  }
+  .picture img {
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .magnify {
+    position: absolute;
+    bottom: 5px;
+    right: 5px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--white);
+    border: 1.5px solid var(--ink);
   }
   .clues {
     position: relative;

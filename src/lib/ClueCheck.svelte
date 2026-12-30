@@ -10,6 +10,7 @@
     slot,
     photo,
     crop,
+    pictureStart,
     alternative,
     invalid,
     words,
@@ -26,6 +27,7 @@
     slot: string;
     photo: string;
     crop: string;
+    pictureStart?: string;
     alternative?: string;
     invalid: string;
     words: number;
@@ -82,11 +84,15 @@
     {/if}
   </div>
   <div class="compare">
-    {#if photo}
+    {#if photo || crop}
       <button
         class="source"
         onclick={zoom}
-        aria-label={crop ? "Enlarge printed clue" : "View original page"}
+        aria-label={pictureStart
+          ? "Enlarge picture"
+          : crop
+            ? "Enlarge printed clue"
+            : "View original page"}
       >
         <img src={crop || photo} alt="Original print" />
         <ZoomIn size={16} />
@@ -94,7 +100,7 @@
     {/if}
     <div>
       <h3>
-        {invalid
+        {invalid || pictureStart
           ? "Check the arrow"
           : !clue.text
             ? "Missing text"
@@ -108,11 +114,13 @@
       </h3>
       <p>
         {invalid ||
-          (!clue.text
-            ? "Type the clue or add a close-up."
-            : differs
-              ? "Tap the one that matches the print."
-              : "Compare with the print to confirm.")}
+          (pictureStart
+            ? `The answer starts at ${pictureStart.toLowerCase()}. Does the arrow point ${clue.dir}?`
+            : !clue.text
+              ? "Type the clue or add a close-up."
+              : differs
+                ? "Tap the one that matches the print."
+                : "Compare with the print to confirm.")}
       </p>
     </div>
   </div>

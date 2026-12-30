@@ -6,7 +6,7 @@
   import { accountClient, failure } from "./auth";
   import { displayClue, normalizeBlanks } from "./blanks";
   import Dialog from "./Dialog.svelte";
-  import { symbols } from "./puzzle";
+  import { pictureAt, pictureKey, symbols } from "./puzzle";
   import { openEditor, type EditorSource } from "./realtime";
 
   let {
@@ -55,7 +55,8 @@
   const photoKeys = $derived(new Set(original?.photoKeys));
   const rows = $derived(
     puzzle?.clues.map((clue, index) => {
-      const cell = String(clue.cell);
+      const picture = pictureAt(puzzle, clue.cell);
+      const cell = picture ? pictureKey(picture) : String(clue.cell);
       const photo = photoKeys.has(cell) ? cell : photoKeys.has("page") ? "page" : undefined;
       const number = String(clue.number ?? index + 1);
       return {

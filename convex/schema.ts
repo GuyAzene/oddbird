@@ -10,6 +10,7 @@ const grid = v.object({
   direction: v.union(v.literal("ltr"), v.literal("rtl")),
   kind,
   blocks: v.array(v.number()),
+  pictures: v.optional(v.array(v.object({ cell: v.number(), rows: v.number(), cols: v.number() }))),
   clues: v.array(
     v.object({
       cell: v.union(v.number(), v.null()),

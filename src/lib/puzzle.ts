@@ -1,4 +1,7 @@
 export type Direction = "left" | "right" | "up" | "down";
+// A single printed picture can cover several squares. Its origin is always
+// the physical top left, including on a right-to-left board.
+export type Picture = { cell: number; rows: number; cols: number };
 export type Clue = {
   cell: number | null;
   start: number;
@@ -15,8 +18,39 @@ export type Puzzle = {
   direction: "rtl" | "ltr";
   kind: "arrowword" | "crossword";
   blocks: number[];
+  pictures?: Picture[];
   clues: Clue[];
 };
+
+export function pictureKey(pic: Picture) {
+  return `pic${pic.cell}`;
+}
+
+export function pictureLabel(p: Puzzle, pic: Picture) {
+  const n = (p.pictures?.findIndex((other) => other.cell === pic.cell) ?? -1) + 1;
+  return (p.direction === "rtl" ? "תמונה " : "Picture ") + n;
+}
+
+export function pictureCells(pic: Picture, cols: number) {
+  return Array.from(
+    { length: pic.rows * pic.cols },
+    (_, i) => pic.cell + Math.floor(i / pic.cols) * cols + (i % pic.cols),
+  );
+}
+
+export function pictureAt(p: Pick<Puzzle, "cols" | "pictures">, cell: number | null) {
+  if (cell === null || cell < 0) return;
+  return p.pictures?.find((pic) => {
+    const x = (cell % p.cols) - (pic.cell % p.cols);
+    const y = Math.floor(cell / p.cols) - Math.floor(pic.cell / p.cols);
+    return x >= 0 && x < pic.cols && y >= 0 && y < pic.rows;
+  });
+}
+
+function blockedCells(p: Puzzle) {
+  if (!p.pictures?.length) return p.blocks;
+  return [...p.blocks, ...p.pictures.flatMap((pic) => pictureCells(pic, p.cols))];
+}
 
 export const symbols = { left: "←", right: "→", up: "↑", down: "↓" };
 export const directions = Object.keys(symbols) as Direction[];
@@ -54,7 +88,7 @@ export function gridFor(p: Puzzle) {
     clues: [] as number[],
     words: [] as number[],
   }));
-  for (const i of p.blocks) if (entries[i]) entries[i].blocked = true;
+  for (const i of blockedCells(p)) if (entries[i]) entries[i].blocked = true;
   p.clues.forEach(({ cell }, id) => {
     if (cell !== null && entries[cell]) entries[cell].clues.push(id);
   });
@@ -72,7 +106,7 @@ export function gridFor(p: Puzzle) {
 
 export function crossword(p: Puzzle): Puzzle {
   const across = p.direction === "rtl" ? "left" : "right";
-  const blocked = new Set(p.blocks);
+  const blocked = new Set(blockedCells(p));
   const open = (i: number) => i >= 0 && !blocked.has(i);
   const clues: Clue[] = [];
   let count = 0;
@@ -91,7 +125,9 @@ export function crossword(p: Puzzle): Puzzle {
         dir,
         number: count,
         text: old?.text ?? "",
-        uncertain: old?.uncertain ?? true,
+        // OCR matched the printed number. A layout correction can change
+        // that number even when the first letter stays in the same square.
+        uncertain: old?.number !== count || (old.uncertain ?? true),
       });
     }
   }

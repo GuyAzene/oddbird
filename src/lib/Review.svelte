@@ -11,6 +11,7 @@
     ChevronLeft,
     ChevronRight,
     Image,
+    ImagePlus,
     LoaderCircle,
     RefreshCw,
     Settings2,
@@ -22,19 +23,31 @@
   import {
     crossword,
     directions,
+    pictureAt,
+    pictureCells,
+    pictureKey,
+    pictureLabel,
     step,
     symbols,
+    type Picture,
     type Puzzle,
     type Clue,
     type Direction,
   } from "./puzzle";
+  import {
+    markPicture,
+    pictureRect,
+    pictureStarts,
+    removePicture,
+    resizeGrid,
+  } from "./pictureEdit";
   import { detail, rereadClues, type Draft } from "./reader";
   import { inspect, roomPuzzle } from "./proof";
   import { displayClue, normalizeBlanks, spokenClue } from "./blanks";
   import ClueCheck from "./ClueCheck.svelte";
   import Cover from "./Cover.svelte";
   import ClueText from "./ClueText.svelte";
-  import { contextCrop, sourcesFor } from "./sources";
+  import { contextCrop, pictureContextCrop, sourcesFor } from "./sources";
   import Dialog from "./Dialog.svelte";
   import DisplayName from "./DisplayName.svelte";
   import { displayName } from "./displayName";
@@ -74,10 +87,15 @@
   let id = $state(firstId);
   let cell = $state(base.clues[firstId]?.cell ?? base.clues[firstId]?.start ?? 0);
   let editing = $state(false);
+  let addingArrow = $state(false);
   let beforeEdit = $state.raw<Clue>();
   let creating = $state(false);
   let creationError = $state("");
   let lastChoice = $state.raw<{ index: number; previous: Clue } | null>(null);
+  let lastPicture = $state.raw<{ previous: Puzzle; action: string }>();
+  let tool = $state<"picture" | "arrow" | null>(null);
+  let corner = $state<number>();
+  let opposite = $state<number>();
   let filtered = $state(true);
   let pane = $state<"grid" | "clues">(initial.needsGrid || !base.clues.length ? "grid" : "clues");
   let discard = $state(false);
@@ -104,6 +122,7 @@
   const issues = $derived(all.filter((i) => proof.pending[i]));
   const current = $derived(proof.pending[id] ? id : issues[0]);
   const check = $derived(p.clues[current]);
+  const checkPicture = $derived(check && pictureAt(p, check.cell));
   const parts = $derived(check?.cell != null ? proof.grid.entries[check.cell]?.clues : undefined);
   const reviewing = $derived(filtered && !!proof.count);
   let originalLayout = $state(true);
@@ -116,7 +135,10 @@
   const retryIds = $derived(
     originalLayout && draft.original && draft.scan && p.kind === "arrowword"
       ? issues.filter(
-          (i) => !alternates.has(p.clues[i]) && (!p.clues[i].text.trim() || p.clues[i].uncertain),
+          (i) =>
+            !pictureAt(p, p.clues[i].cell) &&
+            !alternates.has(p.clues[i]) &&
+            (!p.clues[i].text.trim() || p.clues[i].uncertain),
         )
       : [],
   );
@@ -124,13 +146,52 @@
   const entry = $derived(proof.grid.entries[cell]);
   const clue = $derived(p.clues[id]);
   const dirty = $derived(!!beforeEdit && beforeEdit !== clue);
-  const ids = $derived(p.kind === "arrowword" ? entry.clues : entry.words);
+  function clueIds(i: number) {
+    const pic = pictureAt(p, i);
+    if (pic) return pictureCells(pic, p.cols).flatMap((pos) => proof.grid.entries[pos].clues);
+    const square = proof.grid.entries[i];
+    return p.kind === "arrowword" ? square.clues : square.words;
+  }
+  const ids = $derived(clueIds(cell));
   const path = $derived(proof.grid.words[id] ?? []);
+  const picture = $derived(pictureAt(p, cell));
+  const starts = $derived(picture ? pictureStarts(p, picture, proof.grid) : []);
+  const pictureArrows = $derived.by(() => {
+    const result: Record<number, string> = {};
+    for (const c of p.clues) {
+      if (pictureAt(p, c.cell)) result[c.start] = (result[c.start] ?? "") + symbols[c.dir];
+    }
+    return result;
+  });
+  const preview = $derived(
+    tool === "picture" && corner != null && opposite != null
+      ? pictureRect(p.cols, corner, opposite)
+      : undefined,
+  );
+  const area = $derived(preview ? pictureCells(preview, p.cols) : []);
+  const overlap = $derived(area.some((i) => pictureAt(p, i)));
   function pictures(current: Puzzle) {
     if (!initial.original) return {};
     return sourcesFor(initial.original, initial.scan, current) ?? {};
   }
   let sources = $state.raw<Record<string, string>>(base.sources ?? pictures(base));
+  const missingPicture = $derived(p.pictures?.find((pic) => !sources[pictureKey(pic)]));
+  const ready = $derived(proof.ready && !missingPicture);
+
+  function cropFor(c: Clue) {
+    const pic = pictureAt(p, c.cell);
+    return pic ? sources[pictureKey(pic)] : c.cell != null ? sources[c.cell] : "";
+  }
+  // Include surrounding arrows only during review. Reuse this crop when a
+  // picture has several arrows or the uploader is changing its label.
+  const context = new WeakMap<Picture, string>();
+  function picturePrint(pic: Picture) {
+    if (initial.original && !context.has(pic)) {
+      context.set(pic, pictureContextCrop(initial.original, initial.scan, p, pic));
+    }
+    return context.get(pic) || sources[pictureKey(pic)];
+  }
+  const checkCrop = $derived(checkPicture ? picturePrint(checkPicture) : check && cropFor(check));
   function clearPhotos() {
     Object.values(sourceOverride).forEach((url) => URL.revokeObjectURL(url));
     sourceOverride = {};
@@ -138,17 +199,20 @@
   onDestroy(clearPhotos);
   const clueCell = $derived(clue?.cell);
   const tile = $derived(
-    editing &&
-      clueCell != null &&
-      draft.original &&
-      draft.scan &&
-      p.rows === draft.scan.rows &&
-      p.cols === draft.scan.cols
-      ? contextCrop(draft.original, draft.scan, clueCell)
-      : "",
+    editing && picture
+      ? picturePrint(picture)
+      : editing &&
+          clueCell != null &&
+          draft.original &&
+          draft.scan &&
+          p.rows === draft.scan.rows &&
+          p.cols === draft.scan.cols
+        ? contextCrop(draft.original, draft.scan, clueCell)
+        : "",
   );
   const alt = $derived(clue ? alternates.get(clue) : "");
   function review() {
+    tool = null;
     pane = "clues";
     settings = false;
     filtered = true;
@@ -170,6 +234,7 @@
   }
   function pick(i: number) {
     if (busy || !p.clues.length) return;
+    tool = null;
     if (editing) restoreEdit();
     id = (i + p.clues.length) % p.clues.length;
     if (editing) beforeEdit = p.clues[id];
@@ -180,8 +245,7 @@
   function select(i: number) {
     if (busy) return;
     cell = i;
-    const e = proof.grid.entries[i];
-    const options = p.kind === "arrowword" ? e.clues : e.words;
+    const options = clueIds(i);
     id = options[(options.indexOf(id) + 1) % options.length] ?? -1;
     closeup = sourceOverride[id] ?? "";
     message = "";
@@ -207,6 +271,9 @@
   }
   function confirm(i: number, text: string) {
     if (busy || !text.trim() || proof.invalid[i]) return;
+    tool = null;
+    lastPicture = undefined;
+    addingArrow = false;
     const previous = beforeEdit ?? p.clues[i];
     const next = issues.find((n) => n > i) ?? issues.find((n) => n !== i);
     beforeEdit = undefined;
@@ -232,11 +299,18 @@
     if (busy) return;
     restoreEdit();
     editing = false;
+    if (addingArrow) {
+      p = { ...p, clues: p.clues.slice(0, -1) };
+      addingArrow = false;
+      select(cell);
+    }
   }
   function saveEdit() {
     if (clue) confirm(id, clue.text);
   }
-  function restructure(next: Puzzle) {
+  function restructure(next: Puzzle, action?: string) {
+    tool = null;
+    lastPicture = action ? { previous: p, action } : undefined;
     beforeEdit = undefined;
     editing = false;
     originalLayout = false;
@@ -247,6 +321,38 @@
     clearPhotos();
     closeup = "";
     select(Math.min(cell, p.rows * p.cols - 1));
+  }
+  function beginPicture() {
+    tool = "picture";
+    corner = undefined;
+    opposite = undefined;
+    pane = "grid";
+  }
+  function tapSquare(i: number) {
+    if (busy) return;
+    if (tool === "picture") {
+      if (corner == null) corner = i;
+      else opposite = i;
+    } else if (tool === "arrow" && picture) {
+      const start = starts.find((option) => option.start === i);
+      if (!start) return;
+      const extra = { ...start, text: pictureLabel(p, picture), uncertain: true };
+      // Append provisionally. Cancel can discard it without disturbing other
+      // confirmations, saved crops or the ability to retry text recognition.
+      p = { ...p, clues: [...p.clues, extra] };
+      addingArrow = true;
+      edit(p.clues.length - 1);
+    } else select(i);
+  }
+  function addPicture() {
+    if (!preview || busy) return;
+    const next = markPicture(p, preview);
+    if (!next) return;
+    cell = preview.cell;
+    restructure(next, "Picture added");
+  }
+  function undoPicture() {
+    if (lastPicture) restructure({ ...lastPicture.previous, title: p.title });
   }
   function setCell(value: string) {
     if (busy) return;
@@ -275,30 +381,7 @@
       return;
     }
     if (![cols, rows].every((n) => Number.isInteger(n) && n >= 2 && n <= 40)) return;
-    const map = (i: number) =>
-      i < 0 || i % p.cols >= cols || Math.floor(i / p.cols) >= rows
-        ? -1
-        : Math.floor(i / p.cols) * cols + (i % p.cols);
-    const clues =
-      kind !== p.kind
-        ? []
-        : p.clues
-            .map((c) => ({
-              ...c,
-              cell: c.cell === null ? null : map(c.cell),
-              start: map(c.start),
-            }))
-            .filter((c) => c.cell !== -1);
-    restructure({
-      ...p,
-      title: p.title === "New " + p.kind ? "New " + kind : p.title,
-      rows,
-      cols,
-      kind,
-      direction,
-      blocks: p.blocks.map(map).filter((i) => i >= 0),
-      clues,
-    });
+    restructure(resizeGrid(p, { rows, cols, kind, direction }));
     settings = false;
   }
   async function retryClues() {
@@ -355,12 +438,13 @@
   function fixGrid() {
     pane = "grid";
     compare = false;
-    if (proof.orphan >= 0) select(proof.orphan);
+    if (missingPicture) select(missingPicture.cell);
+    else if (proof.orphan >= 0) select(proof.orphan);
     else settings = true;
     window.scrollTo({ top: 0 });
   }
   async function finish() {
-    if (busy || settings || editing || !proof.ready) return;
+    if (busy || settings || editing || tool || !ready) return;
     const chosen = displayName(player);
     if (!chosen) {
       nameField.requestName();
@@ -398,11 +482,13 @@
 </div>
 <div class="heading">
   <div>
-    <h1>{proof.ready ? "Ready to play" : proof.count ? "Check the clues" : "Set up the grid"}</h1>
+    <h1>{ready ? "Ready to play" : proof.count ? "Check the clues" : "Set up the grid"}</h1>
     <p>
       {p.cols} × {p.rows} · {p.clues.length} clues · {p.direction === "rtl"
         ? "Right to left"
         : "Left to right"}
+      {#if p.pictures?.length}
+        · {p.pictures.length} {p.pictures.length === 1 ? "picture" : "pictures"}{/if}
     </p>
   </div>
   <div class="bird"><Cover index={0} /></div>
@@ -432,6 +518,7 @@
         aria-pressed={pane === "clues"}
         onclick={() => {
           pane = "clues";
+          tool = null;
           settings = false;
         }}
       >
@@ -442,7 +529,11 @@
       </button>
     </div>
     <div class="list">
-      {#if !proof.count && !proof.ready}
+      {#if missingPicture}
+        <p class="note required">
+          A picture couldn’t be saved. Open Grid to remove it or try a smaller scan.
+        </p>
+      {:else if !proof.count && !ready}
         <p class="note required">Some squares have no answer. Check the grid to continue.</p>
       {:else if !proof.count}
         <p class="note">
@@ -484,8 +575,13 @@
         <ClueCheck
           clue={check}
           index={current}
-          slot={parts && parts.length > 1 ? (parts[0] === current ? "Top" : "Bottom") : ""}
-          crop={check.cell != null ? (sources[check.cell] ?? "") : ""}
+          slot={!checkPicture && parts && parts.length > 1
+            ? parts[0] === current
+              ? "Top"
+              : "Bottom"
+            : ""}
+          crop={checkCrop ?? ""}
+          pictureStart={checkPicture && check.start >= 0 ? coordinates(check.start) : undefined}
           photo={draft.image}
           alternative={alternates.get(check)}
           invalid={proof.invalid[current]}
@@ -495,14 +591,14 @@
           {busy}
           confirm={(text) => confirm(current, text)}
           edit={() => edit(current)}
-          zoom={() => (full = (check.cell != null && sources[check.cell]) || draft.image)}
+          zoom={() => (full = checkCrop || draft.image)}
           {move}
         />
       {:else}
         <div class="sheet rows">
           {#each all as i (i)}
             {const item = $derived(p.clues[i])}
-            {const crop = $derived(item.cell !== null ? sources[item.cell] : "")}
+            {const crop = $derived(cropFor(item))}
             {const slots = $derived(
               item.cell !== null ? proof.grid.entries[item.cell]?.clues : undefined,
             )}
@@ -520,7 +616,7 @@
                     {item.number
                       ? item.number + (item.dir === "down" ? " Down" : " Across")
                       : "Clue " + (i + 1)}
-                    {#if slots && slots.length > 1}
+                    {#if !pictureAt(p, item.cell) && slots && slots.length > 1}
                       · {slots[0] === i ? "Top" : "Bottom"}{/if}
                     · {proof.grid.words[i].length} letters
                     {#if proof.pending[i]}<mark>Check</mark>{/if}
@@ -554,6 +650,7 @@
           onclick={() => {
             compare = !compare;
             settings = false;
+            tool = null;
           }}
         >
           {compare ? "Show grid" : "Compare print"}
@@ -563,6 +660,7 @@
         class="subtle"
         onclick={() => {
           compare = false;
+          tool = null;
           settings = !settings;
         }}
         aria-pressed={settings}><Settings2 size={16} />{settings ? "Close" : "Settings"}</button
@@ -620,49 +718,136 @@
           >
         </form>
       {/if}
+      {#if tool}
+        <div class="spread draw">
+          <p role="status">
+            {#if tool === "arrow"}Tap the first letter next to the picture.
+            {:else if corner == null}Tap one corner of the picture.
+            {:else if overlap}This area overlaps a picture. Choose a different corner.
+            {:else if preview}{preview.cols} × {preview.rows} picture. Clues and blocks inside will be
+              replaced.
+            {:else}Tap the opposite corner.{/if}
+            {#if !draft.scan && tool === "picture"}
+              Use a photo cropped to the grid.{/if}
+          </p>
+          <button class="text" onclick={() => (tool = null)}>Cancel</button>
+        </div>
+      {/if}
       <div class="grid-area">
-        <div class={["grid", { enlarged }]} style:--cols={p.cols}>
+        <div class={["grid", { enlarged }]} style:--cols={p.cols} style:--rows={p.rows}>
           {#each proof.grid.entries as e, i (i)}
-            <button
-              aria-label={coordinates(i)}
-              class={{
-                blocked: e.blocked,
-                chosen: i === cell,
-                pending: e.clues.some((idx) => proof.pending[idx]),
-                filled: !!e.clues.length,
-                highlight: path.includes(i),
-              }}
-              onclick={() => select(i)}
-            >
-              {#if e.clues.length}
-                {#each e.clues as n (n)}<span>{symbols[p.clues[n].dir]}</span>{/each}
-              {:else if p.kind === "crossword"}
-                {p.clues.find((c) => c.start === i)?.number ?? ""}
-              {:else if clue?.start === i}
-                {symbols[clue.dir]}
+            {const pic = $derived(pictureAt(p, i))}
+            {#if pic}
+              {#if pic.cell === i}
+                <button
+                  class={["picture", { chosen: picture === pic && !tool }]}
+                  style:grid-column={`${(i % p.cols) + 1} / span ${pic.cols}`}
+                  style:grid-row={`${Math.floor(i / p.cols) + 1} / span ${pic.rows}`}
+                  aria-label={`${pictureLabel(p, pic)}, ${coordinates(i)}, ${pic.cols} by ${pic.rows}`}
+                  disabled={busy || !!tool}
+                  onclick={() => select(i)}
+                >
+                  {#if sources[pictureKey(pic)]}<img
+                      src={sources[pictureKey(pic)]}
+                      alt=""
+                    />{:else}<Image size={18} />{/if}
+                </button>
               {/if}
-            </button>
+            {:else}
+              <button
+                aria-label={coordinates(i)}
+                disabled={busy || (tool === "arrow" && !starts.some((s) => s.start === i))}
+                class={{
+                  blocked: e.blocked,
+                  chosen: tool === "picture" ? i === corner : i === cell,
+                  pending: e.clues.some((idx) => proof.pending[idx]),
+                  filled: !!e.clues.length,
+                  highlight: path.includes(i),
+                  preview:
+                    tool === "picture"
+                      ? area.includes(i)
+                      : tool === "arrow" && starts.some((s) => s.start === i),
+                }}
+                onclick={() => tapSquare(i)}
+              >
+                {#if e.clues.length}
+                  {#each e.clues as n (n)}<span>{symbols[p.clues[n].dir]}</span>{/each}
+                {:else if p.kind === "crossword"}
+                  {p.clues.find((c) => c.start === i)?.number ?? ""}
+                {:else if clue?.start === i}
+                  {symbols[clue.dir]}
+                {:else}{pictureArrows[i] ?? ""}{/if}
+              </button>
+            {/if}
           {/each}
         </div>
       </div>
-      <div class="spread tools">
-        <span class="label">{coordinates(cell)}</span>
-        <select
-          disabled={busy}
-          aria-label="Square type"
-          value={entry.blocked ? "block" : entry.clues.length ? "clue" : "letter"}
-          onchange={(e) => setCell(e.currentTarget.value)}
-        >
-          <option value="letter">Letter</option><option value="block">Block</option>
-          {#if p.kind === "arrowword"}<option value="clue">Clue</option>{/if}
-        </select>
-      </div>
-      {#if clue}<button class="btn secondary edit" onclick={() => edit(id)}
-          >Edit clue {id + 1}<ArrowRight size={17} /></button
-        >{/if}
-      {#if proof.orphan >= 0}<button class="error" onclick={() => select(proof.orphan)}
-          >{coordinates(proof.orphan)} has no answer. Check this square.</button
-        >{/if}
+      {#if missingPicture}
+        <p class="error">A picture couldn’t be saved. Remove it or try a smaller scan.</p>
+      {/if}
+      {#if !tool}
+        {#if picture}
+          <div class="spread tools">
+            <button
+              class="subtle"
+              onclick={() => (full = sources[pictureKey(picture!)] || draft.image)}
+            >
+              <ZoomIn size={16} /> <bdi>{pictureLabel(p, picture)}</bdi>
+            </button>
+            <button
+              class="subtle"
+              disabled={busy}
+              onclick={() => restructure(removePicture(p, picture!), "Picture removed")}
+              >Remove picture</button
+            >
+          </div>
+          {#if p.kind === "arrowword"}
+            {#each ids as n (n)}
+              <button class="btn secondary small" disabled={busy} onclick={() => edit(n)}>
+                {symbols[p.clues[n].dir]} Edit arrow · {coordinates(p.clues[n].start)}
+                <Pencil size={15} />
+              </button>
+            {/each}
+            {#if starts.length}
+              <button class="btn secondary small" disabled={busy} onclick={() => (tool = "arrow")}
+                >Add arrow <ArrowRight size={16} /></button
+              >
+            {/if}
+          {/if}
+        {:else}
+          <div class="spread tools">
+            <span class="label">{coordinates(cell)}</span>
+            <select
+              disabled={busy}
+              aria-label="Square type"
+              value={entry.blocked ? "block" : entry.clues.length ? "clue" : "letter"}
+              onchange={(e) => setCell(e.currentTarget.value)}
+            >
+              <option value="letter">Letter</option><option value="block">Block</option>
+              {#if p.kind === "arrowword"}<option value="clue">Clue</option>{/if}
+            </select>
+          </div>
+          {#if clue}<button class="btn secondary edit" onclick={() => edit(id)}
+              >Edit clue {id + 1}<ArrowRight size={17} /></button
+            >{/if}
+        {/if}
+        {#if initial.original && !settings}
+          <div class="spread">
+            <button class="subtle mark-picture" disabled={busy} onclick={beginPicture}>
+              <ImagePlus size={17} />Mark picture
+            </button>
+            {#if lastPicture}<button
+                class="text"
+                disabled={busy}
+                onclick={undoPicture}
+                aria-label={`Undo. ${lastPicture.action}`}><Undo2 size={16} />Undo</button
+              >{/if}
+          </div>
+        {/if}
+        {#if proof.orphan >= 0}<button class="error" onclick={() => select(proof.orphan)}
+            >{coordinates(proof.orphan)} has no answer. Check this square.</button
+          >{/if}
+      {/if}
     {/if}
   </section>
 </div>
@@ -673,7 +858,17 @@
       >
     </div>{/if}
   {#if creationError}<p class="error" role="alert">{creationError}</p>{/if}
-  {#if settings}
+  {#if tool}
+    {#if tool === "picture" && preview}
+      <button class="btn" disabled={busy || overlap} onclick={addPicture}
+        >Use picture <Check size={18} /></button
+      >
+    {:else}
+      <button class="btn secondary" onclick={() => (tool = null)}
+        >Cancel {tool === "picture" ? "picture" : "arrow"}</button
+      >
+    {/if}
+  {:else if settings}
     <button class="btn" disabled={busy} type="submit" form="grid-settings"
       >Apply grid <Check size={18} /></button
     >
@@ -688,7 +883,7 @@
         {proof.count === 1 ? "clue" : "clues"} left to check before opening the room
       </p>
     {/if}
-  {:else if !proof.ready}
+  {:else if !ready}
     <button class="btn" disabled={busy} onclick={fixGrid}>Fix grid <Grid2X2 size={18} /></button>
   {:else}
     <button class="btn" disabled={busy} onclick={finish}>
@@ -699,27 +894,29 @@
   {/if}
 </div>
 {#if editing}
-  <Dialog title="Edit clue" close={cancelEdit}>
+  <Dialog title={addingArrow ? "Add arrow" : "Edit clue"} close={cancelEdit}>
     <div class="stack editor">
-      <div class="spread">
-        <strong>{id + 1} of {p.clues.length}</strong>
-        <div class="line">
-          <button
-            class="icon"
-            aria-label="Previous clue"
-            disabled={busy || dirty || !p.clues.length}
-            onclick={() => pick(id - 1)}><ChevronLeft /></button
-          >
-          <button
-            class="icon"
-            aria-label="Next clue"
-            disabled={busy || dirty || !p.clues.length}
-            onclick={() => pick(id + 1)}><ChevronRight /></button
-          >
+      {#if !addingArrow}
+        <div class="spread">
+          <strong>{id + 1} of {p.clues.length}</strong>
+          <div class="line">
+            <button
+              class="icon"
+              aria-label="Previous clue"
+              disabled={busy || dirty || !p.clues.length}
+              onclick={() => pick(id - 1)}><ChevronLeft /></button
+            >
+            <button
+              class="icon"
+              aria-label="Next clue"
+              disabled={busy || dirty || !p.clues.length}
+              onclick={() => pick(id + 1)}><ChevronRight /></button
+            >
+          </div>
         </div>
-      </div>
+      {/if}
       {#if clue}
-        {#if ids.length > 1}
+        {#if ids.length > 1 && !picture}
           <div class="line">
             {#each ids as n, i (n)}
               <button
@@ -742,7 +939,7 @@
         {#if closeup || tile || draft.image}
           <button
             class="crop"
-            onclick={() => (full = closeup || draft.image)}
+            onclick={() => (full = closeup || (picture && tile) || draft.image)}
             title="View original"
           >
             <img src={closeup || tile || draft.image} alt="Original print" />
@@ -753,7 +950,7 @@
             >{clue.number} {clue.dir === "down" ? "Down" : "Across"} · {path.length} letters</strong
           >{/if}
         <label
-          >Clue text<textarea
+          >{picture ? "Picture label" : "Clue text"}<textarea
             dir="auto"
             rows="2"
             maxlength="500"
@@ -773,23 +970,40 @@
             >Use other reading <bdi><ClueText text={alt} /></bdi></button
           >
         {/if}
-        <button class="subtle detail" disabled={busy} onclick={() => input?.click()}>
-          {#if busy}<LoaderCircle class="spin" />Reading…{:else}<Camera size={18} />Read a close-up
-            of this clue{/if}
-        </button>
+        {#if !picture}
+          <button class="subtle detail" disabled={busy} onclick={() => input?.click()}>
+            {#if busy}<LoaderCircle class="spin" />Reading…{:else}<Camera size={18} />Read a
+              close-up of this clue{/if}
+          </button>
+        {/if}
         {#if clue.cell !== null}
-          <div class="options">
+          <div class={["options", { "picture-fields": !!picture }]}>
             <label
               >First letter<select
                 disabled={busy}
                 value={clue.start}
-                onchange={(e) => change({ start: Number(e.currentTarget.value) })}
+                onchange={(e) => {
+                  const start = Number(e.currentTarget.value);
+                  const edge = starts.find((s) => s.start === start);
+                  change(edge ? { cell: edge.cell, start } : { start });
+                }}
               >
-                {#each directions as d (d)}
-                  {const pos = $derived(step(p, cell, d))}
-                  {#if proof.grid.empty(pos)}<option value={pos}>{symbols[d]} {d} of clue</option
-                    >{/if}
-                {/each}
+                {#if picture}
+                  {#if !starts.some((s) => s.start === clue.start)}
+                    <option value={clue.start} disabled>Choose a square</option>
+                  {/if}
+                  {#each starts as option (option.start)}
+                    <option value={option.start}
+                      >{symbols[option.dir]} {coordinates(option.start)}</option
+                    >
+                  {/each}
+                {:else}
+                  {#each directions as d (d)}
+                    {const pos = $derived(step(p, cell, d))}
+                    {#if proof.grid.empty(pos)}<option value={pos}>{symbols[d]} {d} of clue</option
+                      >{/if}
+                  {/each}
+                {/if}
               </select></label
             >
             <label
@@ -803,7 +1017,17 @@
             >
           </div>
           <div class="spread">
-            {#if ids.length === 1}<button
+            {#if addingArrow}
+              <span>Picture clue</span>
+            {:else if picture}<button
+                disabled={busy}
+                class="text"
+                onclick={() => {
+                  restoreEdit();
+                  restructure({ ...p, clues: p.clues.filter((_, i) => id !== i) }, "Arrow removed");
+                }}>Remove arrow</button
+              >
+            {:else if ids.length === 1}<button
                 disabled={busy}
                 class="text"
                 onclick={() => setCell("clue")}>Split clue</button
@@ -1090,6 +1314,25 @@
     padding-inline: 5px;
     font-size: 16px;
   }
+  .picture-fields {
+    grid-template-columns: 1fr;
+  }
+  .picture-fields select {
+    height: 44px;
+  }
+  .mark-picture {
+    color: var(--action);
+  }
+  .draw {
+    background: var(--action-soft);
+    padding: 6px 10px;
+    border-radius: 9px;
+  }
+  .draw p {
+    flex: 1;
+    font-size: 15px;
+    color: var(--ink);
+  }
   .grid-area {
     overflow: auto;
     max-height: 56dvh;
@@ -1099,6 +1342,8 @@
     margin: auto;
     display: grid;
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+    aspect-ratio: var(--cols) / var(--rows);
     border: 1px solid var(--ink);
     background: var(--ink);
     gap: 1px;
@@ -1109,7 +1354,7 @@
   }
   .grid button {
     background: var(--white);
-    aspect-ratio: 1;
+    min-height: 0;
     line-height: 1;
     flex-direction: column;
     font-size: min(16px, calc(44cqw / var(--cols)));
@@ -1128,6 +1373,15 @@
   }
   .grid .highlight {
     background: var(--word);
+  }
+  .grid .preview {
+    background: var(--mint);
+    color: var(--ink);
+  }
+  .picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
   }
   .grid .chosen {
     outline: 2px solid var(--action);

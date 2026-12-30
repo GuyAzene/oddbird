@@ -41,10 +41,16 @@ Choose **Save image** in Map at any time to export a PNG. Arrowwords include the
 
 Crop away personal details and include every edge of the grid. Oddbird sends the page or clue images to the configured OCR provider. Each upload gets a fresh reading. You can enter clues by hand if automatic reading is unavailable.
 
-1. **Check** shows flagged clues one at a time. Oddbird rereads them automatically. Compare each one with the print, even if both readings agree. A failed reread leaves the first version available.
+1. **Check** shows flagged clues one at a time. Oddbird automatically rereads flagged text. Compare each clue with the print, even if both readings agree. A failed reread leaves the first version available.
 2. If the readings differ, look at the highlighted text. Choose **Use first**, **Use second** or **Edit clue** to type a correction or add a close-up. **Undo** reopens the last choice.
 3. Open **All clues** to review the rest. An unflagged clue can still be wrong. In **Grid**, check the dimensions, cell types and arrows. The editor supports rectangular grids up to 40 × 40 with up to two clues per arrowword square.
 4. Choose **Create room** once every flag is confirmed and there are no missing clues, broken arrows or uncovered squares. If the whole page is unreadable, retake the photo.
+
+### Picture clues
+
+Check each arrow leaving a picture against the print. Pay attention to the first letter and any turn. If the scanner missed a picture, open **Grid → Mark picture**, tap opposite corners and choose **Use picture**. Select the picture and choose **Add arrow** for each answer that starts at its edge.
+
+In a room, tap a picture to enlarge it or jump to one of its answers. Pictures also appear in **Map** and the saved image.
 
 ## Scan allowance
 

@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { createCanvas, Image, Path2D } from "@napi-rs/canvas";
+import { createCanvas, Image, loadImage, Path2D } from "@napi-rs/canvas";
 import { startsFor } from "../src/lib/arrows";
 import { displayClue } from "../src/lib/blanks";
 import { puzzleImage } from "../src/lib/export";
-import { gridFor } from "../src/lib/puzzle";
+import { gridFor, pictureKey, type Puzzle } from "../src/lib/puzzle";
 import { arrows, mini } from "./fixtures/minis";
 import { sample } from "./fixtures/newspaper";
 
@@ -77,6 +77,50 @@ it("prints a supplied clue tile, skips the full-page scan and types all remainin
   expect(lines).not.toContain("Gym pants");
   expect(lines).toContain("A ― Z");
   expect(lines).toContain("For each");
+});
+
+const picture = { cell: 6, rows: 2, cols: 2 };
+const pictured: Puzzle = {
+  rows: 3,
+  cols: 4,
+  blocks: [],
+  title: "",
+  direction: "rtl",
+  kind: "arrowword",
+  clues: [
+    { cell: 3, start: 2, dir: "left", text: "שמש" },
+    { cell: 6, start: 5, dir: "left", text: "תמונה 1" },
+    { cell: 10, start: 9, dir: "left", text: "תמונה 1" },
+  ],
+  pictures: [picture],
+};
+
+it.each(["Type", "Print"])("draws a picture across interior rules in %s mode", async (mode) => {
+  const { image, arrows, text } = browserCanvas();
+  const crop = createCanvas(32, 32);
+  const ctx = crop.getContext("2d");
+  ctx.fillStyle = "red";
+  ctx.fillRect(0, 0, 32, 32);
+  const jpeg = crop.toDataURL("image/jpeg");
+  const sources: Record<string, string> = { [pictureKey(picture)]: jpeg };
+  if (mode === "Print") sources[3] = jpeg;
+  const png = await puzzleImage({ ...pictured, sources }, { 5: "א", 6: "X" });
+  expect(image).toHaveBeenCalledTimes(mode === "Print" ? 2 : 1);
+  expect(arrows).toHaveBeenCalledTimes(3);
+  expect(text.mock.calls.map(([line]) => line)).toEqual(mode === "Print" ? ["א"] : ["שמש", "א"]);
+
+  // Sample the exported image at the internal intersection of the four squares.
+  const result = await loadImage(Buffer.from(await png.arrayBuffer()));
+  const output = createCanvas(result.width, result.height).getContext("2d");
+  output.drawImage(result, 0, 0);
+  const scale = result.width / 460;
+  const pixels = output.getImageData(Math.round(330 * scale), Math.round(230 * scale), 2, 2);
+  for (let i = 0; i < pixels.data.length; i += 4) expect(pixels.data[i]).toBeGreaterThan(240);
+});
+
+it("rejects an incomplete export instead of silently losing a picture clue", async () => {
+  browserCanvas();
+  await expect(puzzleImage(pictured, {})).rejects.toThrow("picture");
 });
 
 it("releases the bitmap if a mobile browser cannot encode it", async () => {
