@@ -1,6 +1,8 @@
-# Repeating the Oddbird OCR comparison
+# Oddbird OCR experiments
 
-[Read the findings](REPORT.md) · [Compare cheaper options](COSTS.md) · [Inspect the measurements](results.json)
+[Accuracy study](REPORT.md) · [Cost comparison](COSTS.md) · [Measurements](results.json) · [Current scan pipeline](../../docs/architecture.md#from-photo-to-room)
+
+How much detail does a vision model need to transcribe a Hebrew arrowword exactly? The December 2026 study compared a phone photo and a digital copy of the same puzzle. It tested how cropping, resolution and the number of clues per request affected accuracy, latency and cost. The results describe that puzzle and the versions tested.
 
 These experiments live outside the application. The regular test suite never calls OCR providers. The lab has no OCR response cache. The standard live runner calls [the app's OpenRouter adapter](../../src/lib/server/vision.ts) directly. The historical scores reflect the prompt and models used at the time. New runs use the current prompt. The browser, Worker and Convex are outside this measurement. Node canvas processing can differ slightly from a phone browser.
 

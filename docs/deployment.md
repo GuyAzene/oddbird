@@ -1,17 +1,38 @@
 # Deploying Oddbird
 
+[Oddbird](../README.md) · [Local setup](../CONTRIBUTING.md#local-development) · [Architecture](architecture.md)
+
 The production Worker follows `main` through [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/). [GitHub Actions](../.github/workflows/ci.yml) runs a separate read-only check on pull requests using loopback addresses. It receives no deployment secrets.
 
 ## Deployment boundaries
 
-| Location               | Settings                                                                                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Worker build           | `NODE_VERSION=26.15.1`, `SKIP_DEPENDENCY_INSTALL=1`, `PUBLIC_CONVEX_URL` and `PUBLIC_CONVEX_SITE_URL`                                                                           |
-| Worker build secrets   | `CONVEX_DEPLOY_KEY` for the intended production deployment                                                                                                                      |
-| Worker runtime secrets | Optional OCR credentials and model selection from [.env.example](../.env.example)                                                                                               |
-| Convex deployment      | `SITE_URL` set to the deployed app origin and a unique, stable `BETTER_AUTH_SECRET`. Optional `RESEND_API_KEY` and `EMAIL_FROM` enable [account email](guide.md#account-email). |
+| Location               | Settings                                                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worker build           | `NODE_VERSION=26.15.1`, `SKIP_DEPENDENCY_INSTALL=1`, `PUBLIC_CONVEX_URL` and `PUBLIC_CONVEX_SITE_URL`                                                                   |
+| Worker build secrets   | `CONVEX_DEPLOY_KEY` for the intended production deployment                                                                                                              |
+| Worker runtime secrets | Optional OCR credentials and model selection from [.env.example](../.env.example)                                                                                       |
+| Convex deployment      | `SITE_URL` set to the deployed app origin and a unique, stable `BETTER_AUTH_SECRET`. Optional `RESEND_API_KEY` and `EMAIL_FROM` enable [account email](#account-email). |
 
 Convex supplies the public client URL and HTTP actions URL. Both URLs are compiled into the app. Keep the deployment key, auth secret and provider credentials out of public variables, Git, CI logs and issue reports.
+
+## Choosing the OCR provider and model
+
+Oddbird sends each scan directly to Anthropic by default. Only `ANTHROPIC_API_KEY` is needed. The server chooses one provider for every OCR mode. It never retries through the other provider, even if both keys exist. If the selected key is missing or the provider name is invalid, players can still enter clues by hand.
+
+| `OCR_PROVIDER`       | Key                  | Optional model override | Default model                 |
+| -------------------- | -------------------- | ----------------------- | ----------------------------- |
+| `anthropic` or unset | `ANTHROPIC_API_KEY`  | `ANTHROPIC_MODEL`       | `claude-sonnet-5-6`           |
+| `openrouter`         | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL`      | `anthropic/claude-sonnet-5.6` |
+
+Choose a model that accepts images and structured JSON output. Set these private variables in `.env.local` and restart `vp dev` for local use. For production, open the **oddbird** Worker in Cloudflare, add or edit a **Secret** under **Settings → Variables and Secrets**, then select **Deploy**. Worker secrets survive GitHub deployments.
+
+To switch to OpenRouter, set its key and `OCR_PROVIDER=openrouter`. To switch back, set `OCR_PROVIDER=anthropic` or remove the provider override. Keep API keys out of source control and public variables.
+
+## Account email
+
+Set `RESEND_API_KEY` and `EMAIL_FROM` in your Convex deployment settings. Use a Resend sending key and a sender on a verified domain, such as `Oddbird <hello@example.com>`. Keep `SITE_URL` set to the app origin. Reopen the sign-in sheet to see the email options. Password sign-in works without these settings.
+
+See the [account guide](guide.md#account-email) for sign-in, verification and password recovery.
 
 ## Workers Builds
 

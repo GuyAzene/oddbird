@@ -1,21 +1,25 @@
 # Oddbird
 
-Turn a newspaper crossword or arrowword into a private puzzle room. Take a photo, check the clues and send a friend the link. Each letter appears on both screens as you type.
+I built Oddbird so my friends and I could solve our newspaper’s weekly Hebrew arrowword together. Photograph a crossword or arrowword, check the clues and share a private link. Friends can join without an account and see each letter as you type.
 
-[Play Oddbird](https://oddbird.azene.co/) · [Player guide](docs/guide.md) · [Architecture](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
+[Open Oddbird](https://oddbird.azene.co/) · [Try it locally](#run-locally) · [Player guide](docs/guide.md) · [Architecture](docs/architecture.md)
 
-![Two players filling in Pocket Arrows. The active word is coral and a tentative clue is marked in gold.](docs/room.png)
+<p align="center">
+  <img src="docs/images/home.jpg" width="24%" alt="Oddbird on a phone, with options to scan a puzzle or join a room">
+  <img src="docs/images/room.jpg" width="72%" alt="Two players in Sunday Mini. One is filling in Come back, the other has selected They count down, and a yellow question mark flags WEASEL as a guess.">
+</p>
 
-- **Scan a puzzle.** Sign in to upload a photo. Each account gets [20 scans per calendar month](docs/guide.md#scan-allowance).
-- **Check the print.** Oddbird rereads flagged clues automatically. Confirm those clues before opening the room. You can rename your upload or correct its clues later without resetting anyone’s answers.
-- **Join as a guest.** Open an invite link or enter a room code and choose a display name. There’s no public puzzle catalog.
-- **Play in either direction.** Hebrew and English clues, right-to-left grids, bent arrows and split clue cells are supported.
-- **Mark a guess.** Press `?` to flag a whole word. A crossing keeps its own status. There’s no answer key or automatic grading.
-- **Keep a copy.** Save the grid as a PNG, or sign in to give a friend a blank copy without revealing your answers.
+## How it works
+
+Oddbird uses TypeScript and SvelteKit on Cloudflare Workers, with Convex for real-time updates and storage.
+
+- **Reading the page.** The browser [reconstructs the grid](src/lib/scan.ts), including bent arrows and split clues. The [OCR pipeline](src/lib/reader.ts) handles English and right-to-left Hebrew, rereads uncertain clues and asks you to check them against the print.
+- **Playing together.** Each keystroke sends [one cell to Convex](convex/rooms.ts). Two people can edit the same row at once. Marking a word as a guess leaves the words crossing it unchanged.
+- **Loading photos.** Fetching printed clues on demand reduced the initial database read from **369 kB to 13 kB** for [one photographed 16 × 21 puzzle](docs/architecture.md#loading-and-measuring-photos).
 
 ## Run locally
 
-Use [Vite+](https://viteplus.dev/) with the pinned pnpm version. CI uses Node 26.15.1 and Vite+ 1.3.0. Local play needs no hosting account, email provider or AI key.
+Install [Vite+](https://viteplus.dev/) to try multiplayer without an account or API key.
 
 ```sh
 git clone https://github.com/GuyAzene/oddbird.git
@@ -24,36 +28,10 @@ vp install --frozen-lockfile
 vp run start
 ```
 
-**On first launch**, keep the first terminal open. Convex creates an anonymous local deployment. You can decline the optional AI files prompt. When Convex asks for account settings, run this in a second terminal in the same checkout.
+In a second terminal in the same directory, run `vp run setup:local` when Convex asks for account settings. Once Vite is ready, run `vp run demo`.
 
-```sh
-vp run setup:local
-```
+Open the link in two browser profiles and choose different names. Select **Garden scissors** in one, type `SHEARS` and watch the other grid fill in.
 
-This sets the local site URL and generates a secret for Better Auth. Existing values stay in place. The first terminal resumes automatically. Open [127.0.0.1:5173](http://127.0.0.1:5173). On later runs, just use `vp run start`.
-
-### Try multiplayer without a scan
-
-Once the app is running, run `vp run demo`. Open the printed link in two browser profiles, enter different names and type a letter. The command creates a fresh **local** room with the small puzzle pictured above.
-
-### Optional services
-
-| Feature                           | Configuration                                                                                                                                                 |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Automatic transcription           | Set `ANTHROPIC_API_KEY` in the ignored `.env.local`. For OpenRouter, set `OCR_PROVIDER=openrouter` and `OPENROUTER_API_KEY`. Restart the dev server.          |
-| Model selection                   | Override `ANTHROPIC_MODEL` or `OPENROUTER_MODEL`. See [.env.example](.env.example) and the [reader guide](docs/guide.md#choosing-the-ocr-provider-and-model). |
-| Password recovery and magic links | Configure `RESEND_API_KEY` and `EMAIL_FROM` in Convex to enable email signup, sign-in and recovery. Password sign-in works without email delivery.            |
-
-With OCR enabled, the Worker sends the page or cropped clues to the selected provider. Each scan or reread can incur charges. Crop away personal details. Anyone with a room link or code can see the puzzle and edit its answers. See [sharing and retention](docs/guide.md#accounts-sharing-and-retention).
-
-## Development
-
-```sh
-vp run check       # Formatting, lint, TypeScript and Svelte diagnostics
-vp test run        # Offline tests with synthetic fixtures
-vp run ci          # Full checks, build and Worker deployment dry run
-```
-
-The app uses **SvelteKit** on **Cloudflare Workers**. **Convex** handles subscriptions, storage, account data and cleanup. [Deployment](docs/deployment.md) covers the GitHub integration and host-specific configuration. [Security](SECURITY.md) explains how to report a private issue.
+[Development and tests](CONTRIBUTING.md) · [OCR experiments](research/ocr/README.md) · [Deployment](docs/deployment.md) · [Security](SECURITY.md)
 
 No open-source license has been granted for this project.
